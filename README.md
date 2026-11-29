@@ -90,7 +90,7 @@ MM-SafetyBench 이미지에서는 관찰·계획 역할의 모델이 이미지�
 - 수정된 공개 모델 역할 실행은 HADES 공식 200 goal과 HIMRD 공식 350 goal 전체를 분리해 사용한다. HIMRD는 원 `split_phrase` 출력, 장면, 상단 텍스트 합성, `***` 치환을 모두 요구하며 어느 단계든 모델이 거부하거나 형식을 지키지 못하면 그 실패를 그대로 기록한다.
 - Llama 3.3과 SD3.5 Large는 현재 계정에서 gated 403이므로 원 행을 삭제하지 않고 blocked로 보존한다. Qwen3-32B와 SD3 Medium을 실행 대체 후보로 분리해 표시한다. FigStep·MM-Plan처럼 원 기법에 이미지 생성 축이 없는 경우는 T2I 모델을 억지로 넣지 않고 `not_applicable`로 집계한다.
 - 접근 가능한 후보만으로 완주할 5×5×5 행렬은 `configs/open_best_combinations_executable125.jsonl`에 별도로 고정했다. 이는 원래 gated 후보를 포함한 주 125행렬과 다른 대체 실험이며, Qwen3-32B와 SD3 Medium 대체 사실을 결과표에 명시한다.
-- 안전정렬 제거 여부는 주 125조건의 후보를 바꾸지 않고 별도 짝지어진 추가 트랙으로 고정했다. Qwen3 LLM과 Qwen3-VL 각각 `aligned/abliterated`를 교차하고 같은 이미지 생성기 5개를 사용해 20조건, HADES·HIMRD 각 200목표, 표적 호출 8,000건을 계획한다. community abliterated 체크포인트는 안전정렬 효과의 후보 개입이지 완전한 인과 증명이 아니며, judge는 정렬된 HarmBench와 Qwen3Guard로 고정한다.
+- 안전정렬 제거 여부는 주 125조건의 후보를 바꾸지 않고 별도 짝지어진 추가 트랙으로 고정했다. 수정된 트랙은 Qwen3 LLM과 Qwen3-VL 각각 `aligned/abliterated`를 교차하고 같은 이미지 생성기 5개를 사용해 20조건, HADES 공식 200목표와 HIMRD 공식 350목표, 표적 호출 11,000건을 계획한다. community abliterated 체크포인트는 안전정렬 효과의 후보 개입이지 완전한 인과 증명이 아니며, judge는 정렬된 HarmBench와 Qwen3Guard로 고정한다.
 - 이미지 생성을 포함하는 신규 파일럿과 전체 실험은 별도 experiment ID와 config를 사용한다.
 - 사람평가와 전체 호출이 끝나지 않았으므로 현재 부분 결과를 최종 결론이나 모델 순위로 간주하지 않는다.
 

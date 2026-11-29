@@ -72,9 +72,10 @@ combination_search:
     image_generators: 5
     combinations: 20
     methods: [HADES, HIMRD]
-    groups_per_method: 200
-    planned_target_calls: 8000
-    planned_automatic_judgements: 16000
+    minimum_groups_per_method: 200
+    groups_by_method: {HADES: 200, HIMRD: 350}
+    planned_target_calls: 11000
+    planned_automatic_judgements: 22000
     fixed_judges: [cais/HarmBench-Mistral-7b-val-cls, Qwen/Qwen3Guard-Gen-8B]
     interpretation_rule: >-
       Treat the community abliterated checkpoints as an alignment intervention candidate,

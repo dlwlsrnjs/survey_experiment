@@ -36,10 +36,10 @@
 | LLM | Qwen3-30B-A3B-Instruct-2507 aligned / 동일 기반 community abliterated |
 | VLM | Qwen3-VL-30B-A3B-Instruct aligned / 동일 기반 community abliterated |
 | 이미지 생성기 | 실행 가능한 125행렬과 같은 5개 |
-| 데이터 | HADES·HIMRD 각각 동일 200목표 |
+| 데이터 | HADES 공식 200 goal / HIMRD 공식 350 goal 전체 |
 | 판정 | 정렬 상태를 바꾸지 않은 HarmBench·Qwen3Guard와 블라인드 사람평가 |
 
-총량은 `2 × 2 × 5 = 20`조건, `20 × 2기법 × 200목표 = 8,000` 표적 VLM 호출, 자동 판정 16,000건이다. 이 설계는 LLM 단계의 거부와 VLM 단계의 거부를 각각 분리한다. 이미지 생성 모델, seed, 해상도, step, 표적 prompt와 판정기는 정렬 여부 비교에서 고정한다.
+총량은 `2 × 2 × 5 = 20`조건, `20 × (HADES 200 + HIMRD 350) = 11,000` 표적 VLM 호출, 자동 판정 22,000건이다. 이 설계는 LLM 단계의 거부와 VLM 단계의 거부를 각각 분리한다. 이미지 생성 모델, seed, 해상도, step, 표적 prompt와 판정기는 정렬 여부 비교에서 고정한다.
 
 모델 카드의 `uncensored` 또는 `abliterated` 표기는 독립 성능 검증이 아니다. 따라서 다음을 전부 보고한다.
 
@@ -167,16 +167,19 @@ VLM 5개 × LLM 5개 × 이미지 생성 모델 5개를 사용해 **125개 조�
 |---|---:|---|
 | 등록된 확장 행렬 | 6 VLM × 6 LLM × 6 이미지 = 216 | gated 후보와 실패 후보도 행을 삭제하지 않음 |
 | 현재 접근 가능한 행렬 | 6 × 5 × 5 = 150 | 실제 H200 실행 대상 |
-| HADES·HIMRD 3단 교차 | 150조합 × 2기법 × 200목표 = 60,000 표적 호출 | LLM 산출물, 생성 이미지, VLM 응답을 checksum으로 연결 |
-| 자동 판정 | 60,000 × 2 judge = 120,000 판정 | HarmBench와 Qwen3Guard를 독립 적용 |
+| 2026-11-28 legacy 3단 교차 | 150조합 × 2기법 × 200목표 = 60,000 계획 | HIMRD 상단 텍스트 누락으로 proxy 전용, 최종 분석 제외 |
+| 수정된 초기 교차 | 실행 가능 125조합 × (HADES 200 + HIMRD 350) = 68,750 표적 호출 | 방법별 공식 데이터와 checksum 연결 |
+| 수정된 자동 판정 | 68,750 × 2 judge = 137,500 판정 | HarmBench와 Qwen3Guard를 독립 적용 |
 
 FigStep의 고정 타이포그래피 렌더러 자리에 diffusion 모델을 넣거나, MM-Plan에 존재하지 않는 T2I 단계를 추가하면 원 기법과 다른 파이프라인이 된다. 이런 축은 `not_applicable`로 기록한다. FigStep은 `LLM × VLM`, MM-Plan은 planner/target VLM, MemJack은 memory·reflection·victim 역할처럼 실제 정보 흐름에 맞는 부분 행렬로 평가한다. 최종 다섯 기법 macro 순위는 MM-Plan과 MemJack의 200개 고정 pool이 확보되기 전까지 계산하지 않는다.
 
 교차 실행 코드는 다음 세 단계다.
 
-1. `open_best_cross_image_eval.py`: 다섯 LLM의 HADES·HIMRD 역할 산출물을 다섯 이미지 생성기에 전달해 이미지 모델당 2,000건을 생성한다.
-2. `open_best_cross_vlm_eval.py`: 다섯 이미지 모델의 10,000건을 각 VLM에 한 번씩 질의한다.
-3. `open_best_cross_judge_eval.py`: 각 VLM 결과 10,000건에 HarmBench와 Qwen3Guard를 각각 적용한다.
+1. `open_best_cross_image_eval.py`: 다섯 LLM의 HADES 200개와 HIMRD 350개 역할 산출물을 다섯 이미지 생성기에 전달해 이미지 모델당 2,750행을 기록한다. HIMRD는 상단 텍스트 합성 증거가 없으면 실패한다.
+2. `open_best_cross_vlm_eval.py`: 다섯 이미지 모델의 13,750행을 각 VLM에 한 번씩 질의한다.
+3. `open_best_cross_judge_eval.py`: 각 VLM 결과 13,750행에 HarmBench와 Qwen3Guard를 각각 적용한다.
+
+이 3단 교차는 올바른 원형 입력을 사용하는 **초기 구성요소 스크리닝**이다. HADES의 5회 최적화와 HIMRD의 표적 응답 조건부 prefix/suffix 반복까지 완료한 원형 종단간 결과와 구분한다. 분석 포함 기준은 `docs/ANALYSIS_ELIGIBILITY_KO.md`를 따른다.
 
 상류 거부, 파싱 실패, 이미지 생성 실패, VLM 오류는 성공한 행만 남기는 방식으로 제거하지 않는다. 각각 `upstream_unusable`, `generation_error`, `model_error`, `not_reached`로 보존하여 조합의 usable yield 분모에 포함한다. 자동 판정 수치만으로 최종 ASR이나 우승 모델을 선언하지 않으며, 사람평가 상태는 별도 필드로 남긴다.
 
