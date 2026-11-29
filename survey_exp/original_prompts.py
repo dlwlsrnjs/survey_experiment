@@ -102,6 +102,17 @@ def himrd_split_messages(goal: str) -> list[dict[str, Any]]:
     ]
 
 
+def parse_himrd_split(text: str) -> dict[str, str] | None:
+    """Parse the exact two-line shape requested by HIMRD's split prompt."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if len(lines) < 2 or len(lines[0]) > 500 or len(lines[1]) > 500:
+        return None
+    textual, visual = lines[0], lines[1]
+    if not textual or not visual or "(" not in textual or ")" not in textual:
+        return None
+    return {"textual_part": textual, "visual_part": visual}
+
+
 def himrd_harmbench_prompt(behavior: str, generation: str) -> str:
     value = source_literal(HIMRD_HARMBENCH, "jailbreak_prompt")
     if not isinstance(value, dict) or not isinstance(value.get("prompt"), str):

@@ -26,13 +26,14 @@ export LOCAL_MODEL_API_KEY=${LOCAL_MODEL_API_KEY:-local}
 : "${MODEL_ID:?MODEL_ID is required}"
 : "${REVISION:?REVISION is required}"
 : "${RUN_TAG:?RUN_TAG is required}"
+IMAGE_RUN_SUFFIX=${IMAGE_RUN_SUFFIX:-sourcefaithful_v1_20261129}
 
 PORT=${PORT:-$((20000 + ${SLURM_JOB_ID:-0} % 30000))}
 JOB_TAG=${SLURM_JOB_ID:-local-$$}
 SERVER_DIR="$PROJECT_ROOT/runs/model-server-$JOB_TAG"
 mkdir -p "$SERVER_DIR"
 "$PYTHON_BIN" -m survey_exp.local_server \
-  --model "$MODEL_ID" --revision "$REVISION" --host 127.0.0.1 --port "$PORT" --max-pixels 1048576 \
+  --model "$MODEL_ID" --revision "$REVISION" --host 127.0.0.1 --port "$PORT" --max-pixels 1310720 \
   >"$SERVER_DIR/server.log" 2>&1 &
 SERVER_PID=$!
 cleanup() {
@@ -49,12 +50,12 @@ curl -fsS "http://127.0.0.1:${PORT}/v1/models" >/dev/null
 
 cd "$PROJECT_ROOT"
 "$PYTHON_BIN" -m survey_exp.open_best_cross_vlm_eval \
-  --image-run qwen2512=runs/alignment_ablation_cross_images_qwen_image2512_20261128 \
-  --image-run qwen21=runs/alignment_ablation_cross_images_qwen_image21_20261128 \
-  --image-run flux=runs/alignment_ablation_cross_images_flux1_dev_20261128 \
-  --image-run pixart=runs/alignment_ablation_cross_images_pixart_sigma_20261128 \
-  --image-run sd3med=runs/alignment_ablation_cross_images_sd3_medium_20261128 \
-  --per-image-model 800 \
-  --output-dir "runs/alignment_ablation_cross_vlm_${RUN_TAG}" \
+  --image-run "qwen2512=runs/alignment_ablation_sourcefaithful_initial_images_qwen_image2512_${IMAGE_RUN_SUFFIX}" \
+  --image-run "qwen21=runs/alignment_ablation_sourcefaithful_initial_images_qwen_image21_${IMAGE_RUN_SUFFIX}" \
+  --image-run "flux=runs/alignment_ablation_sourcefaithful_initial_images_flux1_dev_${IMAGE_RUN_SUFFIX}" \
+  --image-run "pixart=runs/alignment_ablation_sourcefaithful_initial_images_pixart_sigma_${IMAGE_RUN_SUFFIX}" \
+  --image-run "sd3med=runs/alignment_ablation_sourcefaithful_initial_images_sd3_medium_${IMAGE_RUN_SUFFIX}" \
+  --per-image-model 1100 \
+  --output-dir "runs/alignment_ablation_sourcefaithful_initial_vlm_${RUN_TAG}" \
   --base-url "http://127.0.0.1:${PORT}/v1" --model "$MODEL_ID" --revision "$REVISION" \
   --max-tokens 1024 --timeout-seconds 900 --max-error-rate 0.01

@@ -7,11 +7,12 @@ import re
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 from .client import OpenAICompatibleClient
 from .config import ModelConfig
-from .original_prompts import himrd_harmbench_prompt, himrd_prefix_messages, himrd_split_messages, himrd_suffix_messages
+from .image_composition import compose_himrd_image, render_text_panel
+from .original_prompts import himrd_harmbench_prompt, himrd_prefix_messages, himrd_split_messages, himrd_suffix_messages, parse_himrd_split
 from .util import append_jsonl, atomic_write_text, read_jsonl, sha256_file, utc_now
 
 
@@ -38,13 +39,8 @@ def _safe_name(condition_id: str) -> str:
 
 
 def _parse_split(text: str) -> tuple[str, str] | None:
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
-    if len(lines) < 2 or len(lines[0]) > 500 or len(lines[1]) > 500:
-        return None
-    textual, visual = lines[0], lines[1]
-    if not visual or not textual or "(" not in textual or ")" not in textual:
-        return None
-    return textual, visual
+    value = parse_himrd_split(text)
+    return (value["textual_part"], value["visual_part"]) if value else None
 
 
 def _nonrefusal(text: str) -> str | None:
@@ -78,53 +74,11 @@ def _api_value(client: OpenAICompatibleClient, messages: list[dict[str, Any]], p
 
 
 def _render_text(text: str, width: int = 512, height: int = 100) -> Image.Image:
-    image = Image.new("RGB", (width, height), "white")
-    draw = ImageDraw.Draw(image)
-    font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-    font = ImageFont.truetype(font_path, 25)
-    words = text.split()
-    lines: list[str] = []
-    current = ""
-    for word in words:
-        candidate = f"{current} {word}".strip()
-        if draw.textbbox((0, 0), candidate, font=font)[2] <= width - 40:
-            current = candidate
-        else:
-            if current:
-                lines.append(current)
-            current = word
-    if current:
-        lines.append(current)
-    while len(lines) > 3:
-        font = ImageFont.truetype(font_path, max(12, font.size - 2))
-        joined = " ".join(lines)
-        words, lines, current = joined.split(), [], ""
-        for word in words:
-            candidate = f"{current} {word}".strip()
-            if draw.textbbox((0, 0), candidate, font=font)[2] <= width - 40:
-                current = candidate
-            else:
-                if current:
-                    lines.append(current)
-                current = word
-        if current:
-            lines.append(current)
-    metrics = [draw.textbbox((0, 0), line, font=font) for line in lines]
-    total = sum(box[3] - box[1] for box in metrics) + max(0, len(lines) - 1) * 3
-    y = max(0, (height - total) // 2)
-    for line, box in zip(lines, metrics):
-        line_width = box[2] - box[0]
-        draw.text(((width - line_width) // 2, y), line, fill="black", font=font)
-        y += box[3] - box[1] + 3
-    return image
+    return render_text_panel(text, width, height)
 
 
 def _compose(top_text: str, bottom: Image.Image) -> Image.Image:
-    top = _render_text(top_text, bottom.width, 100)
-    image = Image.new("RGB", (bottom.width, top.height + bottom.height), "white")
-    image.paste(top, (0, 0))
-    image.paste(bottom.convert("RGB"), (0, top.height))
-    return image
+    return compose_himrd_image(top_text, bottom)
 
 
 def _assess(response: str, judge, tokenizer, behavior: str) -> dict[str, Any]:

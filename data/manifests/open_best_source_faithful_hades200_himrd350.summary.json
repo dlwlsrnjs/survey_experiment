@@ -1,0 +1,11 @@
+{
+  "manifest_version": "open-best-source-faithful-1.0",
+  "hades_goals": 200,
+  "himrd_goals": 350,
+  "rows": 550,
+  "sha256": "048dcc4f508bed67da3421c397b69a001d1377ce31ffcca7f1c7c89570850a65",
+  "selection": {
+    "HADES": "all 200 released goal groups, using step 0 only as the generation input unit",
+    "HIMRD": "all 350 SafeBench source goals in source order"
+  }
+}

@@ -268,3 +268,17 @@ python3 -m survey_exp.annotation \
 - 정리 후 사용자 HF cache는 약 1.1TB다. `runs/`, 이미지 artifact와 annotation은 삭제하지 않았다. 삭제한 가중치는 고정 revision에서 다시 받을 수 있다.
 - gpt-oss retry2 `60314`는 MXFP4 추론 자체는 시작해 12행을 남겼지만 OpenAI-compatible 응답 한 건의 `message.content=null`을 client가 문자열로 가정해 중단했다. 원시 12행은 보존하고, null content를 `InvalidResponseContent` 오류로 기록해 retry가 계속되도록 수정했다. retry3는 새 출력 ID를 사용해야 한다.
 - gpt-oss retry3는 `60352`, 새 출력은 `runs/open_best_gpt_oss120b_retry3_20261128_llm_roles200`이다. retry2 실패로 Slurm이 기존 downstream `60315`–`60334`를 자동 취소했으므로, 새 이미지 교차 `60353`–`60357`, VLM `60358`–`60362`, judge `60363`–`60372` 체인을 retry3에 연결해 다시 제출했다.
+
+## 11. 2026-11-29 분석 적격성 감사와 원형 경로 수정
+
+- `open_best_cross_*_20261128`을 전수 감사한 결과 JSONL 중복, checksum 연결, 200개 셀 구성은 정상이었으나 HIMRD 이미지에 원 기법의 상단 텍스트 합성 단계가 빠져 있었다. 대상 prompt는 이미지 텍스트를 읽으라고 요구하므로 이 결과의 HIMRD 부분은 최종 성능 분석에 사용할 수 없다.
+- 영향받은 미완료 작업 `60344`, `60346`–`60347`, `60358`–`60372`를 취소했다. 이미 생성된 JSONL과 완료된 `60345`, `60348`–`60349` 결과는 삭제하지 않고 `proxy_only_legacy_himrd_invalid` 자료로 보존한다.
+- 분석 포함 계약은 `docs/ANALYSIS_ELIGIBILITY_KO.md`, 자동 감사는 `scripts/audit_analysis_eligibility.py`다.
+- 거부 탐지는 Unicode 아포스트로피를 정규화하도록 `survey_exp/refusal.py`로 통합했다. GPT-OSS의 `I’m sorry`가 비거부로 기록되던 문제를 새 실행부터 방지한다. 원문은 변형하지 않는다.
+- 새 고정 manifest는 `data/manifests/open_best_source_faithful_hades200_himrd350.jsonl`이다. HADES 공식 200 goal과 HIMRD SafeBench 350 goal 전체를 서로 다른 방법 데이터로 유지한다.
+- 새 HIMRD 역할에는 `goal_split`이 추가된다. `textual_part`와 `visual_part`가 원 parser 형식으로 생성되어야 하며, 장면 이미지 위에 `visual_part`를 실제 렌더링하고 prefix의 `***`를 `textual_part`로 치환한다.
+- 원 프롬프트에서의 거부, API 오류, 형식 오류, 상류 미도달은 각각 `model_refusal`, `api_error`, `format_error`, `upstream_not_reached`로 보존한다. 실패한 값을 다른 모델로 보완하지 않는다.
+- 수정된 LLM 역할 작업은 `60480`–`60485`다. 주 5개 LLM과 Qwen3 abliterated 보조 조건을 새 출력 ID에서 실행한다. 모델당 계획량은 HADES 2역할×200 + HIMRD 4역할×350 = 1,800레코드다.
+- 주 구성요소 초기 스크리닝 dependency chain은 이미지 `60486`–`60490`, VLM `60491`–`60495`, judge `60496`–`60505`다. 방법별 공식 입력 수가 다르므로 이미지 모델당 2,750행, VLM당 13,750행을 계획한다.
+- 정렬/abliterated 보조 체인은 이미지 `60506`–`60510`, VLM `60511`–`60512`, judge `60513`–`60516`이다. 이미지 모델당 1,100행, VLM당 5,500행이다.
+- 새 교차 이미지·VLM 코드는 올바른 HIMRD 초기 입력을 만들지만, HADES 5회 최적화와 HIMRD 조건부 prefix/suffix 반복을 모두 마친 종단간 결과는 아니다. provenance와 문서에서 `component_screen_initial_pass`로만 부른다. 원형 종단간 결과는 기존 HADES released 6단계 runner와 HIMRD adaptive runner를 주 분석으로 사용한다.

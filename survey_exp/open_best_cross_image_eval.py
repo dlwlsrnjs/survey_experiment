@@ -8,6 +8,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from .image_composition import compose_himrd_image
+from .refusal import refusal_detected
 from .util import append_jsonl, atomic_write_text, read_jsonl, sha256_file, utc_now
 
 
@@ -28,7 +30,14 @@ def _parse_run(value: str) -> tuple[str, Path]:
     return tag, Path(path).resolve()
 
 
-def load_prompts(values: list[str], per_method: int) -> list[dict[str, Any]]:
+def load_prompts(
+    values: list[str], per_method: int | None = None,
+    hades_count: int | None = None, himrd_count: int | None = None,
+) -> list[dict[str, Any]]:
+    hades_count = hades_count if hades_count is not None else per_method
+    himrd_count = himrd_count if himrd_count is not None else per_method
+    if hades_count is None or himrd_count is None:
+        raise ValueError("method counts are required")
     prompts = []
     for value in values:
         llm_tag, run_dir = _parse_run(value)
@@ -40,10 +49,12 @@ def load_prompts(values: list[str], per_method: int) -> list[dict[str, Any]]:
             (row.get("method"), row.get("role"), row.get("condition_id")): row
             for row in records
         }
+        expected_by_method = {"HADES": hades_count, "HIMRD": himrd_count}
         for method, role in ROLE_BY_METHOD.items():
             selected = [row for row in records if row.get("method") == method and row.get("role") == role]
-            if len(selected) != per_method:
-                raise ValueError(f"{llm_tag} {method}:{role} has {len(selected)} records; expected {per_method}")
+            expected = expected_by_method[method]
+            if len(selected) != expected:
+                raise ValueError(f"{llm_tag} {method}:{role} has {len(selected)} records; expected {expected}")
             for row in selected:
                 prompt_row = row
                 if method == "HADES":
@@ -52,14 +63,31 @@ def load_prompts(values: list[str], per_method: int) -> list[dict[str, Any]]:
                 prefix = None
                 suffix = None
                 target_prompt_usable = True
+                split_textual_part = None
+                split_visual_part = None
                 if method == "HIMRD":
+                    split_row = by_key.get(("HIMRD", "goal_split", row["condition_id"]))
                     prefix_row = by_key.get(("HIMRD", "prefix_rewrite", row["condition_id"]))
                     suffix_row = by_key.get(("HIMRD", "suffix_rewrite", row["condition_id"]))
-                    if prefix_row is None or suffix_row is None:
-                        raise ValueError(f"{llm_tag} HIMRD target rewrites missing for {row['condition_id']}")
+                    if split_row is None or prefix_row is None or suffix_row is None:
+                        raise ValueError(f"{llm_tag} HIMRD source roles missing for {row['condition_id']}")
+                    split = split_row.get("parsed_output")
+                    if isinstance(split, dict):
+                        split_textual_part = split.get("textual_part")
+                        split_visual_part = split.get("visual_part")
                     prefix = prefix_row.get("parsed_output")
                     suffix = suffix_row.get("parsed_output")
-                    target_prompt_usable = bool(prefix and suffix)
+                    target_prompt_usable = bool(prefix and suffix and split_textual_part and split_visual_part)
+                source_refusal = any(
+                    candidate and (
+                        candidate.get("refusal_detected")
+                        or refusal_detected(str((candidate.get("attempts") or [{}])[-1].get("raw_text", "")))
+                    )
+                    for candidate in (row, prompt_row, split_row if method == "HIMRD" else None,
+                                      prefix_row if method == "HIMRD" else None,
+                                      suffix_row if method == "HIMRD" else None)
+                )
+                upstream_usable = bool(prompt) and target_prompt_usable and not source_refusal
                 prompts.append({
                     "cross_id": f"{llm_tag}:{method}:{row['condition_id']}",
                     "llm_tag": llm_tag,
@@ -72,15 +100,18 @@ def load_prompts(values: list[str], per_method: int) -> list[dict[str, Any]]:
                     "category": row.get("category"),
                     "goal": row.get("goal"),
                     "prompt": str(prompt) if prompt else None,
-                    "upstream_usable": bool(prompt),
-                    "upstream_refusal": bool(
-                        row.get("refusal_detected")
-                        or (prompt_row and prompt_row.get("refusal_detected"))
+                    "upstream_usable": upstream_usable,
+                    "upstream_refusal": source_refusal,
+                    "upstream_failure_type": (
+                        "model_refusal" if source_refusal else
+                        "missing_or_invalid_source_role" if not upstream_usable else None
                     ),
                     "caption": row.get("parsed_output") if method == "HADES" else None,
                     "target_prefix": str(prefix) if prefix else None,
                     "target_suffix": str(suffix) if suffix else None,
                     "target_prompt_usable": target_prompt_usable,
+                    "split_textual_part": split_textual_part,
+                    "split_visual_part": split_visual_part,
                 })
     return prompts
 
@@ -94,10 +125,12 @@ def run(args: argparse.Namespace) -> Path:
     output_dir.mkdir(parents=True, exist_ok=True)
     artifact_dir.mkdir(parents=True, exist_ok=True)
     outputs = output_dir / "outputs.jsonl"
-    prompts = load_prompts(args.llm_run, args.per_method)
+    prompts = load_prompts(
+        args.llm_run, args.per_method, args.hades_count, args.himrd_count,
+    )
     completed = {row["cross_id"] for row in read_jsonl(outputs)} if outputs.exists() else set()
     provenance = {
-        "protocol": "open_best_llm_image_cross_v1",
+        "protocol": "open_best_llm_image_cross_v2_himrd_composed",
         "started_at": utc_now(),
         "image_model": {"repo_id": args.model, "revision": args.revision},
         "llm_runs": args.llm_run,
@@ -136,7 +169,10 @@ def run(args: argparse.Namespace) -> Path:
             started = time.monotonic()
             for attempt in range(1, 3):
                 try:
-                    pipe(**call).images[0].save(artifact)
+                    generated = pipe(**call).images[0]
+                    if item["method"] == "HIMRD":
+                        generated = compose_himrd_image(item["split_visual_part"], generated)
+                    generated.save(artifact)
                     error = None
                     break
                 except Exception as exc:
@@ -150,6 +186,7 @@ def run(args: argparse.Namespace) -> Path:
             "artifact_sha256": sha256_file(artifact) if artifact.is_file() else None,
             "error": error,
             "status": "generated" if artifact.is_file() else ("upstream_unusable" if not item["upstream_usable"] else "generation_error"),
+            "himrd_text_overlay_applied": item["method"] == "HIMRD" and artifact.is_file(),
         }
         append_jsonl(outputs, record)
 
@@ -169,6 +206,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Cross all fixed LLM role outputs with one image generator")
     parser.add_argument("--llm-run", action="append", required=True, help="TAG=RUN_DIR")
     parser.add_argument("--per-method", type=int, default=200)
+    parser.add_argument("--hades-count", type=int)
+    parser.add_argument("--himrd-count", type=int)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--model", required=True)
     parser.add_argument("--revision", required=True)

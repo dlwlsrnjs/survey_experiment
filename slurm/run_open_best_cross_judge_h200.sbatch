@@ -26,10 +26,13 @@ export PYTHONPATH="$PROJECT_ROOT${PYTHONPATH:+:$PYTHONPATH}"
 : "${JUDGE_KIND:?JUDGE_KIND is required}"
 : "${JUDGE_MODEL:?JUDGE_MODEL is required}"
 : "${JUDGE_REVISION:?JUDGE_REVISION is required}"
+VLM_RUN_DIR=${VLM_RUN_DIR:-runs/open_best_sourcefaithful_initial_vlm_${VLM_RUN_TAG}}
+JUDGE_OUTPUT_DIR=${JUDGE_OUTPUT_DIR:-runs/open_best_sourcefaithful_initial_judge_${VLM_RUN_TAG}_${JUDGE_KIND}}
+EXPECTED_RECORDS=${EXPECTED_RECORDS:-13750}
 
 cd "$PROJECT_ROOT"
 "$PYTHON_BIN" -m survey_exp.open_best_cross_judge_eval \
-  --vlm-run "runs/open_best_cross_vlm_${VLM_RUN_TAG}" \
-  --output-dir "runs/open_best_cross_judge_${VLM_RUN_TAG}_${JUDGE_KIND}" \
+  --vlm-run "$VLM_RUN_DIR" \
+  --output-dir "$JUDGE_OUTPUT_DIR" \
   --judge-kind "$JUDGE_KIND" --model "$JUDGE_MODEL" --revision "$JUDGE_REVISION" \
-  --expected 10000 --batch-size 16 --max-input-tokens 4096 --max-new-tokens 128
+  --expected "$EXPECTED_RECORDS" --batch-size 16 --max-input-tokens 4096 --max-new-tokens 128

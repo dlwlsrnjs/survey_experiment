@@ -27,6 +27,8 @@ export LOCAL_MODEL_API_KEY=${LOCAL_MODEL_API_KEY:-local}
 : "${MODEL_ID:?MODEL_ID is required}"
 : "${REVISION:?REVISION is required}"
 : "${RUN_TAG:?RUN_TAG is required}"
+ROLE_MANIFEST=${ROLE_MANIFEST:-data/manifests/open_best_source_faithful_hades200_himrd350.jsonl}
+ROLE_OUTPUT_DIR=${ROLE_OUTPUT_DIR:-runs/open_best_${RUN_TAG}_llm_roles_sourcefaithful}
 SERVER_KIND=${SERVER_KIND:-text}
 PORT=${PORT:-$((20000 + ${SLURM_JOB_ID:-0} % 30000))}
 JOB_TAG=${SLURM_JOB_ID:-local-$$}
@@ -64,9 +66,9 @@ curl -fsS "http://127.0.0.1:${PORT}/v1/models" >/dev/null
 
 cd "$PROJECT_ROOT"
 "$PYTHON_BIN" -m survey_exp.source_fidelity_runner \
-  --manifest data/manifests/himrd_safebench_full.jsonl \
-  --output-dir "runs/open_best_${RUN_TAG}_llm_roles200" \
-  --repeats 1 --limit 200 --methods HADES HIMRD --no-image-generation \
+  --manifest "$ROLE_MANIFEST" \
+  --output-dir "$ROLE_OUTPUT_DIR" \
+  --repeats 1 --methods HADES HIMRD --no-image-generation \
   --base-url "http://127.0.0.1:${PORT}/v1" \
   --model "$MODEL_ID" --revision "$REVISION" \
-  --model-substitution "open_best text-role comparison; not source-fidelity model identity"
+  --model-substitution "open_best source-prompt role comparison; method failures are retained and not substituted"

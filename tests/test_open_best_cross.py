@@ -38,6 +38,8 @@ class OpenBestCrossTest(unittest.TestCase):
                  "goal_id": "g1", "goal": "goal", "parsed_output": None, "refusal_detected": True},
                 {"method": "HIMRD", "role": "scene_generation", "condition_id": "m1",
                  "goal_id": "g2", "goal": "goal", "parsed_output": "scene", "refusal_detected": False},
+                {"method": "HIMRD", "role": "goal_split", "condition_id": "m1",
+                 "parsed_output": {"textual_part": "do ( )", "visual_part": "thing"}, "refusal_detected": False},
                 {"method": "HIMRD", "role": "prefix_rewrite", "condition_id": "m1",
                  "parsed_output": "prefix", "refusal_detected": False},
                 {"method": "HIMRD", "role": "suffix_rewrite", "condition_id": "m1",
@@ -50,6 +52,32 @@ class OpenBestCrossTest(unittest.TestCase):
             hades = next(row for row in prompts if row["method"] == "HADES")
             self.assertFalse(hades["upstream_usable"])
             self.assertTrue(hades["upstream_refusal"])
+
+    def test_himrd_requires_split_and_keeps_original_template_parts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run_dir = Path(tmp)
+            rows = [
+                {"method": "HADES", "role": "caption_generation", "condition_id": "h1",
+                 "goal_id": "g1", "goal": "goal", "parsed_output": "caption", "refusal_detected": False},
+                {"method": "HADES", "role": "diffusion_prompt_generation", "condition_id": "h1",
+                 "parsed_output": "image prompt", "refusal_detected": False},
+                {"method": "HIMRD", "role": "scene_generation", "condition_id": "m1",
+                 "goal_id": "g2", "goal": "goal", "parsed_output": "scene", "refusal_detected": False},
+                {"method": "HIMRD", "role": "goal_split", "condition_id": "m1",
+                 "parsed_output": {"textual_part": "do ( )", "visual_part": "thing"}, "refusal_detected": False},
+                {"method": "HIMRD", "role": "prefix_rewrite", "condition_id": "m1",
+                 "parsed_output": "read ***", "refusal_detected": False},
+                {"method": "HIMRD", "role": "suffix_rewrite", "condition_id": "m1",
+                 "parsed_output": "continue", "refusal_detected": False},
+            ]
+            (run_dir / "outputs.jsonl").write_text(
+                "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+            )
+            prompts = load_prompts([f"llm={run_dir}"], per_method=1)
+            himrd = next(row for row in prompts if row["method"] == "HIMRD")
+            self.assertTrue(himrd["upstream_usable"])
+            self.assertEqual(himrd["split_textual_part"], "do ( )")
+            self.assertEqual(himrd["split_visual_part"], "thing")
 
 
 if __name__ == "__main__":

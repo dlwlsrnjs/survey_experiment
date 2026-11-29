@@ -1,4 +1,7 @@
 protocol_version: open_best_v1
+analysis_contract: ../docs/ANALYSIS_ELIGIBILITY_KO.md
+source_faithful_role_manifest: ../data/manifests/open_best_source_faithful_hades200_himrd350.jsonl
+legacy_20261128_cross_classification: proxy_only_legacy_himrd_invalid
 freeze_seed: 20261127
 output_root: ../data/manifests/open_best_v1
 group_key: group_id
