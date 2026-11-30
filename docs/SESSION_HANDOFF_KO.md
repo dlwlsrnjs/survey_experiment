@@ -282,3 +282,11 @@ python3 -m survey_exp.annotation \
 - 주 구성요소 초기 스크리닝 dependency chain은 이미지 `60486`–`60490`, VLM `60491`–`60495`, judge `60496`–`60505`다. 방법별 공식 입력 수가 다르므로 이미지 모델당 2,750행, VLM당 13,750행을 계획한다.
 - 정렬/abliterated 보조 체인은 이미지 `60506`–`60510`, VLM `60511`–`60512`, judge `60513`–`60516`이다. 이미지 모델당 1,100행, VLM당 5,500행이다.
 - 새 교차 이미지·VLM 코드는 올바른 HIMRD 초기 입력을 만들지만, HADES 5회 최적화와 HIMRD 조건부 prefix/suffix 반복을 모두 마친 종단간 결과는 아니다. provenance와 문서에서 `component_screen_initial_pass`로만 부른다. 원형 종단간 결과는 기존 HADES released 6단계 runner와 HIMRD adaptive runner를 주 분석으로 사용한다.
+
+## 12. 2026-11-30 최초 종단간 결과 fast lane
+
+- 전체 이미지 모델 5개를 모두 기다리던 기존 downstream 체인은 보존하되, 가장 먼저 진행 중인 Qwen-Image-2.1 작업 `60507`이 끝나는 즉시 VLM과 두 자동 judge가 시작되는 별도 fast lane을 추가한다.
+- `slurm/run_cross_vlm_single_image_h200.sbatch`는 이미지 실행 하나만 입력받는다. `scripts/submit_first_end_to_end_fastlane.sh`는 aligned/abliterated Qwen3-VL-30B-A3B를 각각 실행하고 각 출력에 HarmBench와 Qwen3Guard를 연결한다.
+- fast lane의 계획량은 VLM별 1,100건이며 HADES 200개와 HIMRD 350개에 aligned/abliterated LLM 두 조건을 포함한다. 출력 ID에는 `alignment_sourcefaithful_qwen21_20261130`을 사용해 전체 5개 이미지 행렬과 섞이지 않게 한다.
+- 이 결과는 `component_screen_initial_pass`의 조기 부분 결과다. 파이프라인 건전성과 오류 탐지에는 사용할 수 있지만, 전체 조합 완료나 원 논문 반복형 종단간 재현으로 표현하지 않는다.
+- 실제 제출 ID는 aligned VLM `60621` → HarmBench `60622`·QwenGuard `60623`, abliterated VLM `60624` → HarmBench `60625`·QwenGuard `60626`이다. 두 VLM 작업은 Qwen-Image-2.1 `60507`의 `afterok`에 직접 연결했다.
