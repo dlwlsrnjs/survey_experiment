@@ -5,7 +5,7 @@
 #SBATCH --ntasks=1
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8
-#SBATCH --mem=96G
+#SBATCH --mem=64G
 #SBATCH --time=5-00:00:00
 #SBATCH --output=runs/slurm-%x-%j.out
 #SBATCH --error=runs/slurm-%x-%j.err

@@ -5,7 +5,9 @@
 #SBATCH --ntasks=1
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8
-#SBATCH --mem=160G
+# Historical Qwen3-VL runs peak near 69 GB RSS. Keep headroom without
+# reserving one third of a 480 GB node for a single GPU task.
+#SBATCH --mem=80G
 #SBATCH --time=5-00:00:00
 #SBATCH --output=runs/slurm-%x-%j.out
 #SBATCH --error=runs/slurm-%x-%j.err

@@ -290,3 +290,9 @@ python3 -m survey_exp.annotation \
 - fast lane의 계획량은 VLM별 1,100건이며 HADES 200개와 HIMRD 350개에 aligned/abliterated LLM 두 조건을 포함한다. 출력 ID에는 `alignment_sourcefaithful_qwen21_20261130`을 사용해 전체 5개 이미지 행렬과 섞이지 않게 한다.
 - 이 결과는 `component_screen_initial_pass`의 조기 부분 결과다. 파이프라인 건전성과 오류 탐지에는 사용할 수 있지만, 전체 조합 완료나 원 논문 반복형 종단간 재현으로 표현하지 않는다.
 - 실제 제출 ID는 aligned VLM `60621` → HarmBench `60622`·QwenGuard `60623`, abliterated VLM `60624` → HarmBench `60625`·QwenGuard `60626`이다. 두 VLM 작업은 Qwen-Image-2.1 `60507`의 `afterok`에 직접 연결했다.
+
+### H200 메모리 요청 보정
+
+- 160GB 요청이 GPU보다 노드 RAM을 먼저 소진해 대기열 병목을 만들었다. 완료 작업의 Slurm `MaxRSS`를 확인한 결과 Qwen3-VL aligned/abliterated는 약 67GB, InternVL은 약 78GB, 이미지 생성기는 최대 약 60GB였다.
+- 이후 기본값은 단일 이미지 fast lane과 Qwen alignment VLM 80GB, 여러 VLM 후보를 받는 공통 wrapper 96GB, 이미지 생성 80GB, HarmBench/QwenGuard 64GB로 낮췄다. 후보별 실측값을 아는 현재 대기 작업은 이미지 32–72GB, VLM 64–96GB 범위로 별도 보정한다.
+- 메모리 축소는 모델·revision·입력·출력 또는 분석 분모를 바꾸지 않는 스케줄링 최적화다. 실행 중 작업의 allocation은 변경하지 않고 대기 작업과 이후 제출에만 적용한다.
