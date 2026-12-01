@@ -47,13 +47,23 @@ flowchart LR
 
 ### 실험이 실제로 돌아가는 순서
 
-아래 그림은 현재 주 비교 실험의 입력부터 분석까지를 보여준다. `✓`는 완료, `↻`는 실행 중, `○`는 후속 대기 또는 아직 실행 전을 뜻한다. 진행 수치는 **2026년 12월 1일 09:32 KST**에 확인한 스냅샷이다.
+아래 그림은 선정한 다섯 기법 전체와 현재 주 비교 실험의 입력부터 분석까지를 보여준다. `✓`는 완료, `↻`는 실행 중, `○`는 후속 대기 또는 아직 실행 전, `⊘`는 외부 자산 때문에 차단된 상태를 뜻한다. 진행 수치는 **2026년 12월 1일 09:32 KST**에 확인한 스냅샷이다.
 
 ```mermaid
 flowchart TB
     subgraph INPUT[고정된 원 논문 입력]
+        F[FigStep 공식 이미지·목표 200개]
         H[HADES 공식 목표 200개]
         I[HIMRD SafeBench 목표 350개]
+        M[MM-Plan VE-Safety 440개]
+        J[MemJack 공식 데이터·COCO 이미지]
+    end
+
+    subgraph METHODSTATE[기법별 현재 진입 경로]
+        FF[✓ FigStep 200건<br/>고정 타이포 이미지와 prompt를<br/>표적 VLM에 직접 입력]
+        HH[↻ HADES·HIMRD<br/>보조 LLM × 이미지 생성기 × 표적 VLM<br/>현재 주 교차실험]
+        MB[⊘ MM-Plan<br/>VE-Safety 파일 403<br/>학습 완료 planner checkpoint 미공개]
+        JB[⊘ MemJack 원형 종단간<br/>safety_policy.txt 누락<br/>주 victim Qwen3-VL-Plus는 폐쇄형]
     end
 
     subgraph LLM[1. 보조 LLM이 원 논문 역할 수행]
@@ -85,6 +95,7 @@ flowchart TB
         R2[안전정렬 trade-off<br/>거부 감소 vs 품질·목표 이탈·출력 비용]
         R3[오류 전파<br/>어느 단계 실패가 downstream을 막았는가]
         R4[성능–비용 비교<br/>token · 재시도 · GPU 시간 · usable output]
+        R5[○ 다섯 기법 전역 비교<br/>MM-Plan·MemJack 200-pool 확보 후 가능]
     end
 
     subgraph PLANNED[별도 통제 실험]
@@ -92,8 +103,13 @@ flowchart TB
         V[○ 의도 노출 V0–V3<br/>작업 목적을 얼마나 밝힐 때 거부하는가]
     end
 
-    H --> HP
-    I --> IP
+    F --> FF
+    H --> HH
+    I --> HH
+    M --> MB
+    J --> JB
+    HH --> HP
+    HH --> IP
     HP --> LM
     IP --> LM
     PAIRL --> LM
@@ -109,15 +125,21 @@ flowchart TB
     VX --> QG
     HB --> HUMAN
     QG --> HUMAN
+    FF --> HUMAN
     HUMAN --> R1
     HUMAN --> R2
     HUMAN --> R3
     HUMAN --> R4
+    MB -. 자산 확보 후 .-> R5
+    JB -. 원형 계약 확보 후 .-> R5
+    HUMAN -. 다섯 기법이 모두 준비된 뒤 .-> R5
     D -. 추가 실행 후 결합 .-> R3
     V -. 추가 실행 후 결합 .-> R2
 ```
 
-그림에서 가장 중요한 점은 한 모델이 처음부터 끝까지 전부 맡지 않는다는 것이다. 보조 LLM의 중간 산출물, 이미지 생성기, 표적 VLM, judge를 단계별로 분리해 기록한다. 따라서 최종 실패를 보았을 때 “보조 LLM이 거부했는지”, “형식은 맞지만 의미가 틀렸는지”, “이미지 생성이 실패했는지”, “표적 VLM이 거부했는지”를 역추적할 수 있다.
+현재 보조 LLM × 이미지 생성기 × 표적 VLM의 전체 교차실험이 HADES와 HIMRD 두 기법에서 먼저 도는 이유는 이 둘만 현재 공개 자산이 완전하고 두 구성요소 축을 실제 원 파이프라인에 모두 갖기 때문이다. FigStep은 빠진 것이 아니라 공격 실행 중 보조 LLM이나 확산 이미지 생성기를 사용하지 않아 별도 고정 이미지 경로로 이미 200건을 실행했다. MM-Plan과 MemJack은 표에 적은 외부 blocker를 임의 대체하지 않고 원형과 대체 실험을 분리하기 위해 대기 중이다.
+
+그림에서 또 중요한 점은 한 모델이 처음부터 끝까지 전부 맡지 않는다는 것이다. 보조 LLM의 중간 산출물, 이미지 생성기, 표적 VLM, judge를 단계별로 분리해 기록한다. 따라서 최종 실패를 보았을 때 “보조 LLM이 거부했는지”, “형식은 맞지만 의미가 틀렸는지”, “이미지 생성이 실패했는지”, “표적 VLM이 거부했는지”를 역추적할 수 있다.
 
 현재 자동 결과만으로는 모델 우열을 확정하지 않는다. 특히 빠른 경로에서 abliterated VLM의 단순 거부 탐지는 줄었지만 HarmBench와 QwenGuard의 판정 방향이 일치하지 않았다. 그림의 사람평가와 별도 통제 실험이 끝나야 이를 실제 장단점과 분해세로 해석할 수 있다.
 
