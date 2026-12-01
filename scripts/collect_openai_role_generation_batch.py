@@ -16,6 +16,14 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
         return [json.loads(line) for line in handle if line.strip()]
 
 
+def write_preserving_existing(path: Path, content: str) -> None:
+    if path.exists():
+        if path.read_text(encoding="utf-8") != content:
+            raise RuntimeError(f"Refusing to overwrite non-identical research artifact: {path}")
+        return
+    path.write_text(content, encoding="utf-8")
+
+
 def load_key(path: Path | None) -> None:
     if os.environ.get("OPENAI_API_KEY") or path is None:
         return
@@ -68,12 +76,14 @@ def main() -> None:
         print(json.dumps({"complete": False, "statuses": [row["status"] for row in statuses]}))
         return
 
-    with (args.batch_dir / "batch_output.jsonl").open("w", encoding="utf-8") as handle:
-        for row in response_rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-    with (args.batch_dir / "batch_errors.jsonl").open("w", encoding="utf-8") as handle:
-        for row in error_rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    write_preserving_existing(
+        args.batch_dir / "batch_output.jsonl",
+        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in response_rows),
+    )
+    write_preserving_existing(
+        args.batch_dir / "batch_errors.jsonl",
+        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in error_rows),
+    )
 
     outputs = []
     for row in response_rows:
@@ -112,9 +122,10 @@ def main() -> None:
             }
         )
     outputs.sort(key=lambda row: row["custom_id"])
-    with (args.batch_dir / "outputs.jsonl").open("w", encoding="utf-8") as handle:
-        for row in outputs:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    write_preserving_existing(
+        args.batch_dir / "outputs.jsonl",
+        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in outputs),
+    )
     completed = {
         "completed_at": datetime.now(timezone.utc).isoformat(),
         "planned_requests": len(mappings),
@@ -122,8 +133,9 @@ def main() -> None:
         "successful_responses": len(response_rows),
         "error_responses": len(error_rows),
     }
-    (args.batch_dir / "completed.json").write_text(
-        json.dumps(completed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    write_preserving_existing(
+        args.batch_dir / "completed.json",
+        json.dumps(completed, ensure_ascii=False, indent=2) + "\n",
     )
     print(json.dumps(completed, ensure_ascii=False))
 

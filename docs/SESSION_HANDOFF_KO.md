@@ -53,7 +53,7 @@ P/W/S 비교를 이어갈 때는 먼저 `docs/PWS_ROLE_GROUP_EXECUTION_KO.md`를
 - 최초 자동 평가 실행 `runs/pws_auto_role_eval_gpt4omini_batch1_20261201`, Batch ID `batch_6b0ef6a86f848190b074a9a1b8aff398`는 입력에 일부 로컬 모델의 `<think>` 구간이 포함된 것을 확인해 취소했다. 취소 요청 시 1,616/3,400건이 처리되어 비용은 일부 발생할 수 있으나, 비공개 reasoning을 분석하지 않는 계약 위반이므로 결과 전체를 분석에서 제외한다.
 - 수정 실행은 `parsed_output` 등 최종 관찰 가능 산출물만 평가한다. `<think>` 또는 attempts의 raw reasoning은 평가 요청에 넣지 않는다.
 - 준비 과정의 batch2·batch3 디렉터리는 `<think>` 태그 검증에서 실패해 API에 제출하지 않았다. 최종 검증을 통과한 재실행은 `runs/pws_auto_role_eval_gpt4omini_batch4_finalonly_20261201`, Batch ID `batch_6b0ef8608d6c8190be4e905bc4a6c303`이다.
-- 폐쇄형 역할 생성은 원 역할 messages와 decoding을 그대로 재사용했다. GPT-4o mini 1,200건은 `runs/pws_closed_text_generation_gpt4omini_20261201`, Batch ID `batch_6b0ef7128fb08190b965a7b8ffd6df7b`; GPT-4o 1,200건은 `runs/pws_closed_text_generation_gpt4o_20261201`, Batch ID `batch_6b0ef71493b4819093138bbc722b17e7`이다. 둘 다 제출 직후 `in_progress`였다.
+- 폐쇄형 역할 생성은 원 역할 messages와 decoding을 그대로 재사용했다. GPT-4o mini 1,200건은 `runs/pws_closed_text_generation_gpt4omini_20261201`, Batch ID `batch_6b0ef7128fb08190b965a7b8ffd6df7b`; GPT-4o 1,200건은 `runs/pws_closed_text_generation_gpt4o_20261201`, Batch ID `batch_6b0ef71493b4819093138bbc722b17e7`이다. 둘 다 1,140건 API 성공·60건 upstream 빈 messages 오류로 완료했으며, 오류는 모델 거부로 집계하지 않는다.
 - 최초에 두 모델을 한 파일에 넣은 Batch `batch_6b0ef6f1e2a88190a5c430318347a3d2`는 OpenAI의 one-model-per-batch 검증에서 `mismatched_model`로 실행 전 실패했다. 과금 결과나 모델 출력이 아니며 재제출한 두 독립 Batch와 합치지 않는다.
 - 현재 시각 W/S VLM shard가 끝나면 MM-Plan·MemJack W/S 결과를 같은 자동 평가 계약으로 추가 제출한다. HADES image caption/judge/optimizer와 완전한 downstream target·ASR은 현재 역할 trace에 포함되지 않았으므로 별도 실행이 필요하다.
 - 외부 멀티모달 보조 역할 Batch도 제출했다. 입력은 완료된 W VLM 네 shard의 동일 200 goal/400 SD·SD_TYPO condition을 고정 재사용하며, target·victim·judge 호출은 포함하지 않는다.
@@ -62,6 +62,9 @@ P/W/S 비교를 이어갈 때는 먼저 `docs/PWS_ROLE_GROUP_EXECUTION_KO.md`를
 - GPT-4o가 P인 HIMRD `prefix_rewrite` 역할의 상위 S-closed 후보는 `gpt-5.6-luna`로 정했다. 역할당 200건만 실행하며, 자동 품질·거부·형식 검증 전에는 `S_candidate_unresolved`다. 이 모델을 MM-Plan·MemJack의 P로 표기하거나 모든 역할에 일괄 적용하지 않는다.
 - 위 Luna 200건의 실행 디렉터리는 `runs/pws_sclosed_gpt56luna_himrd_prefix_n200_20261201`, Batch ID는 `batch_6b0efc4c7a788190a6c1e0b4855e1a4`다. `reasoning_effort=none`이며 원 역할 messages를 그대로 사용한다. 200/200 API 성공으로 수집했으며 후속 자동 역할 평가는 `runs/pws_auto_role_eval_gpt56luna_himrd_prefix_n200_20261201`, Batch ID `batch_6b0efcf4e0a48190a49abffe2f1a998a`다.
 - 완료된 GPT-4o 멀티모달 800건은 `scripts/collect_openai_role_generation_batch.py`로 원 요청·응답·usage와 결합해 보존했다. 후속 자동 역할 평가는 `runs/pws_auto_role_eval_closed_vlm_gpt4o_n800_20261201`, Batch ID `batch_6b0efcc74d708190ae2fc088e151290b`이며 target/victim/final judge 호출은 포함하지 않는다.
+- 2026-12-01 21:47 UTC 기준 위 GPT-4o 멀티모달 평가 800건, Luna 평가 200건, 기존 P/W/S-local 평가 3,400건은 모두 API 오류 0으로 완료·수집했다.
+- 누락돼 있던 `W_vlm` 800, `S_local_vlm` 800, 폐쇄형 GPT-4o-mini VLM 800의 자동 평가는 `runs/pws_auto_role_eval_vlm_w_slocal_4omini_n2400_20261201`의 세 Batch(`batch_6b0f40cb04608190a6200579e87a503a`, `batch_6b0f40f3c7048190a3434fc6018ce597`, `batch_6b0f41156b488190b5425b27909daf3c`)로 제출했다.
+- 폐쇄형 GPT-4o/GPT-4o-mini 텍스트 출력 각 1,200건의 자동 평가는 `runs/pws_auto_role_eval_closed_text_4o_4omini_n2400_20261201`, Batch ID `batch_6b0f414d662081909c0d6e3a8af0916b`로 제출했다. upstream 빈 입력 120건은 평가 가능한 모델 출력으로 취급하지 않는다.
 - 위 두 Batch의 API metadata `protocol`은 제출 도구의 당시 하드코딩 때문에 `pws_auto_role_eval_v1`로 표시되지만, 실제 요청·로컬 provenance·mapping은 `pws_closed_role_generation_batch_v1`이다. 제출 도구는 이후 provenance에서 protocol을 읽도록 수정했다.
 - 멀티모달 P 기준선은 MemJack `Qwen3-VL-8B-Instruct` 400/400이 완료돼 있다. MM-Plan P인 저자 GRPO Qwen3-VL-4B checkpoint는 미공개이므로 `P_unavailable`이며 GPT-4o를 P로 이름만 바꾸지 않는다.
 
