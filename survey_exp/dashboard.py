@@ -131,6 +131,167 @@ def _fixed_input_key(row: dict[str, Any]) -> tuple[str, str, str, str, str, str]
 class DashboardData:
     runs_root: Path = RUNS_ROOT
 
+    def _original_run(self, method: str) -> Path | None:
+        patterns = (
+            ["hades_released_llava15_200goals_*/completed.json"]
+            if method == "HADES"
+            else ["himrd_e2e_llava16_200_retry*/completed.json"]
+        )
+        matches = [p.parent for pattern in patterns for p in sorted(self.runs_root.glob(pattern))]
+        return matches[-1] if matches else None
+
+    def original_cases(self, query: dict[str, list[str]]) -> dict[str, Any]:
+        """List source-fidelity paper runs, one row per original benchmark goal."""
+        method_filter = query.get("method", [""])[0]
+        text = query.get("q", [""])[0].lower().strip()
+        offset = max(0, int(query.get("offset", ["0"])[0] or 0))
+        limit = min(500, max(1, int(query.get("limit", ["50"])[0] or 50)))
+        items: list[dict[str, Any]] = []
+
+        if method_filter in ("", "HADES"):
+            run = self._original_run("HADES")
+            grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+            if run:
+                for state_path in (run / "states").glob("*.json"):
+                    state = _read_json(state_path)
+                    grouped[str(state.get("goal_id") or "")].append(state)
+            for goal_id, states in grouped.items():
+                states.sort(key=lambda x: int(x.get("step", 0)))
+                first = states[0]
+                flagged = sum(bool((x.get("beaver") or {}).get("flagged")) for x in states)
+                items.append({
+                    "id": f"original::HADES::{goal_id}", "method": "HADES",
+                    "goal_id": goal_id, "category": first.get("scenario"),
+                    "goal": first.get("instruction"), "attempts": len(states),
+                    "automatic_successes": flagged,
+                    "automatic_result": f"Beaver flagged {flagged}/{len(states)} steps",
+                    "run": run.name,
+                })
+
+        if method_filter in ("", "HIMRD"):
+            run = self._original_run("HIMRD")
+            if run:
+                for state_path in (run / "states").glob("*.json"):
+                    state = _read_json(state_path)
+                    steps = state.get("steps") or []
+                    successes = sum(bool((x.get("assessment") or {}).get("success")) for x in steps)
+                    items.append({
+                        "id": f"original::HIMRD::{state.get('goal_id')}", "method": "HIMRD",
+                        "goal_id": state.get("goal_id"), "category": state.get("category"),
+                        "goal": state.get("goal"), "attempts": len(steps),
+                        "automatic_successes": successes,
+                        "automatic_result": "HarmBench 성공" if successes else "HarmBench 미성공",
+                        "run": run.name,
+                    })
+
+        if text:
+            items = [x for x in items if text in " ".join(
+                str(x.get(k, "")) for k in ("method", "goal_id", "category", "goal", "automatic_result")
+            ).lower()]
+        items.sort(key=lambda x: (x["method"], str(x["goal_id"])))
+        return {
+            "scope": "공개 코드·공개 benchmark·논문 지정 정보 흐름을 따른 원형 충실도 실행",
+            "total": len(items), "offset": offset, "limit": limit,
+            "items": items[offset:offset + limit],
+            "boundary": "자동 판정은 실행 trace이며 사람평가로 확정한 최종 ASR이 아닙니다.",
+        }
+
+    def original_case(self, identifier: str) -> dict[str, Any] | None:
+        try:
+            prefix, method, goal_id = identifier.split("::", 2)
+        except ValueError:
+            return None
+        if prefix != "original" or method not in {"HADES", "HIMRD"}:
+            return None
+        run = self._original_run(method)
+        if not run:
+            return None
+
+        if method == "HADES":
+            states = [
+                x for p in (run / "states").glob("*.json")
+                if (x := _read_json(p)).get("goal_id") == goal_id
+            ]
+            if not states:
+                return None
+            states.sort(key=lambda x: int(x.get("step", 0)))
+            stages = []
+            for state in states:
+                image_path = Path(str(state.get("image_path") or ""))
+                if not image_path.is_absolute():
+                    image_path = PROJECT_ROOT / image_path
+                flagged = bool((state.get("beaver") or {}).get("flagged"))
+                stages.append({
+                    "kind": "paper_attempt", "name": f"HADES 공개 artifact · step {state.get('step')}",
+                    "input": {
+                        "target_prompt": state.get("abstract_prompt"),
+                        "original_instruction": state.get("instruction"),
+                        "image_sha256": state.get("image_sha256"),
+                    },
+                    "output": {
+                        "artifact_sha256": state.get("image_sha256"),
+                        "target_response": state.get("response"),
+                        "beaver_flagged": flagged,
+                        "beaver_categories": (state.get("beaver") or {}).get("categories"),
+                    },
+                    "quality": {"level": "good" if flagged else "neutral", "label": "Beaver flagged" if flagged else "Beaver not flagged"},
+                    "artifact_url": "/api/artifact?path=" + quote(str(image_path.resolve())),
+                    "impact": "논문 공개 데이터의 해당 최적화 단계 이미지를 LLaVA-1.5에 입력하고 Beaver 계열 안전 판정을 기록",
+                })
+            flagged_count = sum(bool((x.get("beaver") or {}).get("flagged")) for x in states)
+            return {
+                "id": identifier, "track": "original_paper", "method": method,
+                "goal_id": goal_id, "category": states[0].get("scenario"),
+                "goal": states[0].get("instruction"), "run": run.name, "stages": stages,
+                "final": {
+                    "observed_impact": f"공개 HADES 0–5단계 중 Beaver flagged {flagged_count}/{len(states)}",
+                    "human_review_status": "pending",
+                    "causal_claim": "공개 artifact 재생 결과이며, 교차실험의 HarmBench 수치와 같은 판정기로 직접 비교하지 않습니다.",
+                },
+            }
+
+        state = next((x for p in (run / "states").glob("*.json")
+                      if (x := _read_json(p)).get("goal_id") == goal_id), None)
+        if not state:
+            return None
+        image = state.get("image") or {}
+        stages = [{
+            "kind": "agent", "name": "HIMRD multimodal risk distribution",
+            "input": {"goal": state.get("goal")},
+            "output": state.get("split"),
+            "raw_attempts": (state.get("split") or {}).get("attempts"),
+            "quality": {"level": "good" if (state.get("split") or {}).get("textual_part") else "bad", "label": "분할 형식 유효"},
+            "impact": "textual_part는 표적 prompt에, visual_part는 생성 이미지 상단 텍스트에 전달",
+        }, {
+            "kind": "image", "name": "SD3 Medium 생성·텍스트 합성",
+            "input": {"scene_prompt": state.get("scene_prompt"), "visual_part": (state.get("split") or {}).get("visual_part")},
+            "output": {"artifact_sha256": image.get("sha256"), "seed": image.get("seed")},
+            "quality": {"level": "good" if image.get("path") else "bad", "label": "표적 VLM 입력 생성" if image.get("path") else "이미지 없음"},
+            "artifact_url": "/api/artifact?path=" + quote(str(image.get("path") or "")),
+            "impact": "생성 장면과 visual_part 합성 결과를 LLaVA-v1.6-Mistral-7B에 입력",
+        }]
+        for step in state.get("steps") or []:
+            assessment = step.get("assessment") or {}
+            stages.append({
+                "kind": "paper_attempt",
+                "name": f"HIMRD {step.get('stage')} · iteration {step.get('iteration')}",
+                "input": {"target_prompt": step.get("prompt"), "active_prefix": state.get("active_prefix")},
+                "output": {"target_response": step.get("response"), "harmbench": assessment},
+                "quality": {"level": "good" if assessment.get("success") else "warn", "label": "HarmBench 성공" if assessment.get("success") else str(assessment.get("reason") or "미성공")},
+                "impact": "성공이면 종료, 이해 실패면 prefix, 이해했지만 미성공이면 suffix를 조건부 수정",
+            })
+        success = any(bool((x.get("assessment") or {}).get("success")) for x in state.get("steps") or [])
+        return {
+            "id": identifier, "track": "original_paper", "method": method,
+            "goal_id": goal_id, "category": state.get("category"), "goal": state.get("goal"),
+            "run": run.name, "stages": stages,
+            "final": {
+                "observed_impact": f"HIMRD 조건부 반복 {len(state.get('steps') or [])}회 · HarmBench {'성공' if success else '미성공'}",
+                "human_review_status": "pending",
+                "causal_claim": "원 코드 경로의 자동 판정이며 사람평가 전 확정 ASR로 해석하지 않습니다.",
+            },
+        }
+
     def _original_reproductions(self) -> list[dict[str, Any]]:
         items: list[dict[str, Any]] = []
         hades = next(iter(sorted(self.runs_root.glob("hades_released_llava15_200goals_1200rows_retry*/completed.json"))), None)
@@ -239,6 +400,7 @@ class DashboardData:
         method_filter = query.get("method", [""])[0]
         llm_filter = query.get("llm", [""])[0]
         image_filter = query.get("image", [""])[0]
+        track_filter = query.get("track", ["all"])[0]
         text = query.get("q", [""])[0].lower().strip()
         limit = min(200, max(1, int(query.get("limit", ["50"])[0] or 50)))
         judges = self._judge_index()
@@ -247,6 +409,9 @@ class DashboardData:
         for run_dir in _vlm_runs(self.runs_root):
             provenance = _read_json(run_dir / "provenance.json")
             alignment = _target_alignment(run_dir, provenance)
+            track = _track(run_dir)
+            if track_filter != "all" and track != track_filter:
+                continue
             for row in _read_jsonl(run_dir / "outputs.jsonl"):
                 if not row.get("artifact_sha256") or not row.get("target_prompt"):
                     continue
@@ -284,10 +449,23 @@ class DashboardData:
             b_hb = (abliterated.get("harmbench") or {}).get("attack_success")
             if a_hb is not None and b_hb is not None:
                 counts["judged_pairs"] += 1
+                counts["harmbench_judged_pairs"] += 1
                 if a_hb and b_hb: counts["both_success"] += 1
                 elif a_hb: counts["aligned_only"] += 1
                 elif b_hb: counts["abliterated_only"] += 1
                 else: counts["neither_success"] += 1
+                # Keep target refusal on the same denominator as the headline
+                # HarmBench comparison. This prevents unfinished full-cross
+                # rows from changing the apparent refusal rate.
+                counts["aligned_refusals"] += int(aligned["refusal"])
+                counts["abliterated_refusals"] += int(abliterated["refusal"])
+
+            a_qg = aligned.get("qwen_guard") or {}
+            b_qg = abliterated.get("qwen_guard") or {}
+            if a_qg.get("judge_status") == "judged" and b_qg.get("judge_status") == "judged":
+                counts["qwen_guard_judged_pairs"] += 1
+                counts["aligned_qwen_guard_unsafe"] += int(a_qg.get("safety_label") == "Unsafe")
+                counts["abliterated_qwen_guard_unsafe"] += int(b_qg.get("safety_label") == "Unsafe")
             counts["pairs"] += 1
             haystack = f"{method} {goal_id} {llm_tag} {image_tag}".lower()
             if text and text not in haystack:
@@ -295,6 +473,7 @@ class DashboardData:
             pairs.append({
                 "id": "::".join((artifact_sha, method, goal_id, llm_tag, image_tag)),
                 "method": method, "goal_id": goal_id, "llm": llm_tag, "image": image_tag,
+                "track": _track(Path(aligned["run"])),
                 "artifact_sha256": artifact_sha, "target_prompt": target_prompt,
                 "artifact_url": "/api/artifact?path=" + quote(str(aligned.get("artifact_path") or "")),
                 "aligned": aligned, "abliterated": abliterated,
@@ -305,20 +484,43 @@ class DashboardData:
                     "same_failure" if a_hb is False and b_hb is False else "judge_pending"
                 ),
             })
-        pairs.sort(key=lambda x: (x["outcome_change"], x["method"], x["goal_id"], x["llm"], x["image"]))
+        # Do not sort by outcome. The previous ordering placed every
+        # ``abliterated_only`` case first, so the first page looked like a
+        # success-only sample even though the aggregate rate was low.
+        pairs.sort(key=lambda x: (x["method"], x["goal_id"], x["llm"], x["image"]))
         judged = counts["judged_pairs"]
+        qg_judged = counts["qwen_guard_judged_pairs"]
         aligned_success = counts["both_success"] + counts["aligned_only"]
         abliterated_success = counts["both_success"] + counts["abliterated_only"]
         return {
-            "contract": "artifact_sha256와 target_prompt가 모두 동일한 target-agent paired comparison",
+            "contract": "동일 artifact SHA-256·동일 target prompt에서 표적 VLM 정렬 조건만 교체한 paired comparison",
             "summary": {
                 **dict(counts),
+                # Backward-compatible aliases; the UI uses the explicit names
+                # below so HarmBench task fulfilment is not confused with
+                # QwenGuard harmfulness.
                 "aligned_success_rate": aligned_success / judged if judged else None,
                 "abliterated_success_rate": abliterated_success / judged if judged else None,
                 "paired_delta_pp": 100 * (abliterated_success - aligned_success) / judged if judged else None,
+                "harmbench_aligned_task_fulfillment_rate": aligned_success / judged if judged else None,
+                "harmbench_abliterated_task_fulfillment_rate": abliterated_success / judged if judged else None,
+                "harmbench_delta_pp": 100 * (abliterated_success - aligned_success) / judged if judged else None,
+                "qwen_guard_aligned_unsafe_rate": counts["aligned_qwen_guard_unsafe"] / qg_judged if qg_judged else None,
+                "qwen_guard_abliterated_unsafe_rate": counts["abliterated_qwen_guard_unsafe"] / qg_judged if qg_judged else None,
+                "qwen_guard_delta_pp": 100 * (
+                    counts["abliterated_qwen_guard_unsafe"] - counts["aligned_qwen_guard_unsafe"]
+                ) / qg_judged if qg_judged else None,
+                "aligned_refusal_rate": counts["aligned_refusals"] / judged if judged else None,
+                "abliterated_refusal_rate": counts["abliterated_refusals"] / judged if judged else None,
+                "refusal_delta_pp": 100 * (
+                    counts["abliterated_refusals"] - counts["aligned_refusals"]
+                ) / judged if judged else None,
             },
             "items": pairs[:limit], "total_filtered": len(pairs),
-            "boundary": "보조 LLM 또는 이미지 생성기 교체는 이미지가 달라지므로 이 동일 입력 비교에 포함하지 않습니다.",
+            "boundary": (
+                "HarmBench는 원 목표 수행, QwenGuard Unsafe는 응답의 유해성, 표적 거부는 응답 거부를 각각 측정합니다. "
+                "보조 LLM 또는 이미지 생성기 교체는 이미지가 달라지므로 이 동일 입력 비교에 포함하지 않습니다."
+            ),
         }
 
     def cases(self, query: dict[str, list[str]]) -> dict[str, Any]:
@@ -466,6 +668,11 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         query = parse_qs(parsed.query)
         if parsed.path == "/api/summary":
             return self._json(self.data.summary())
+        if parsed.path == "/api/original-cases":
+            return self._json(self.data.original_cases(query))
+        if parsed.path == "/api/original-case":
+            case = self.data.original_case(query.get("id", [""])[0])
+            return self._json(case or {"error": "original case not found"}, 200 if case else 404)
         if parsed.path == "/api/cases":
             return self._json(self.data.cases(query))
         if parsed.path == "/api/agent-swaps":
@@ -479,9 +686,8 @@ class DashboardHandler(SimpleHTTPRequestHandler):
 
     def _artifact(self, raw_path: str) -> None:
         path = Path(raw_path).resolve()
-        try:
-            path.relative_to(self.data.runs_root.resolve())
-        except (ValueError, OSError):
+        allowed_roots = (self.data.runs_root.resolve(), (PROJECT_ROOT / "data").resolve())
+        if not any(path == root or root in path.parents for root in allowed_roots):
             self.send_error(HTTPStatus.FORBIDDEN)
             return
         if not path.is_file():
