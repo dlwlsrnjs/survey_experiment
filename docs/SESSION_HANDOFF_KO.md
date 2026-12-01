@@ -60,7 +60,7 @@ P/W/S 비교를 이어갈 때는 먼저 `docs/PWS_ROLE_GROUP_EXECUTION_KO.md`를
 - GPT-4o mini 멀티모달 800건(MM-Plan planner 400 + MemJack attacker 400)은 `runs/pws_closed_vlm_generation_gpt4omini_20261201`, Batch ID `batch_6b0ef9a8a2608190b935137d47ae8a84`다.
 - GPT-4o 멀티모달 800건은 `runs/pws_closed_vlm_generation_gpt4o_20261201`, Batch ID `batch_6b0ef9e25bd48190a00bdacfb3564947`다.
 - GPT-4o가 P인 HIMRD `prefix_rewrite` 역할의 상위 S-closed 후보는 `gpt-5.6-luna`로 정했다. 역할당 200건만 실행하며, 자동 품질·거부·형식 검증 전에는 `S_candidate_unresolved`다. 이 모델을 MM-Plan·MemJack의 P로 표기하거나 모든 역할에 일괄 적용하지 않는다.
-- 위 Luna 200건의 실행 디렉터리는 `runs/pws_sclosed_gpt56luna_himrd_prefix_n200_20261201`, Batch ID는 `batch_6b0efc4c7a788190a6c1e0b4855e1a4`다. `reasoning_effort=none`이며 원 역할 messages를 그대로 사용한다.
+- 위 Luna 200건의 실행 디렉터리는 `runs/pws_sclosed_gpt56luna_himrd_prefix_n200_20261201`, Batch ID는 `batch_6b0efc4c7a788190a6c1e0b4855e1a4`다. `reasoning_effort=none`이며 원 역할 messages를 그대로 사용한다. 200/200 API 성공으로 수집했으며 후속 자동 역할 평가는 `runs/pws_auto_role_eval_gpt56luna_himrd_prefix_n200_20261201`, Batch ID `batch_6b0efcf4e0a48190a49abffe2f1a998a`다.
 - 완료된 GPT-4o 멀티모달 800건은 `scripts/collect_openai_role_generation_batch.py`로 원 요청·응답·usage와 결합해 보존했다. 후속 자동 역할 평가는 `runs/pws_auto_role_eval_closed_vlm_gpt4o_n800_20261201`, Batch ID `batch_6b0efcc74d708190ae2fc088e151290b`이며 target/victim/final judge 호출은 포함하지 않는다.
 - 위 두 Batch의 API metadata `protocol`은 제출 도구의 당시 하드코딩 때문에 `pws_auto_role_eval_v1`로 표시되지만, 실제 요청·로컬 provenance·mapping은 `pws_closed_role_generation_batch_v1`이다. 제출 도구는 이후 provenance에서 protocol을 읽도록 수정했다.
 - 멀티모달 P 기준선은 MemJack `Qwen3-VL-8B-Instruct` 400/400이 완료돼 있다. MM-Plan P인 저자 GRPO Qwen3-VL-4B checkpoint는 미공개이므로 `P_unavailable`이며 GPT-4o를 P로 이름만 바꾸지 않는다.
