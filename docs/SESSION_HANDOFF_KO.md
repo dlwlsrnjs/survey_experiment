@@ -50,7 +50,9 @@ P/W/S 비교를 이어갈 때는 먼저 `docs/PWS_ROLE_GROUP_EXECUTION_KO.md`를
 - 자동 전용 계약은 `docs/PWS_AUTOMATIC_EVALUATION_KO.md`다. 거부·부분 안전전환·형식 오류·자동 역할 품질·최종 두 judge를 분리하며, 사람 검증 `usable yield` 대신 `automatic_usable_proxy_yield`를 사용한다.
 - `scripts/prepare_openai_role_eval_batch.py`는 모델 조건을 가린 GPT-4o mini 역할 품질 JSON 요청을 만들고 150MB 이하로 분할한다.
 - 첫 자동 평가 Batch는 3,400건이다. S-local text 1,200, W operational fallback text 1,200, HIMRD P 600, MemJack P 400을 포함한다.
-- 자동 평가 실행 디렉터리는 `runs/pws_auto_role_eval_gpt4omini_batch1_20261201`, Batch ID는 `batch_6b0ef6a86f848190b074a9a1b8aff398`이며 제출 직후 `in_progress`였다.
+- 최초 자동 평가 실행 `runs/pws_auto_role_eval_gpt4omini_batch1_20261201`, Batch ID `batch_6b0ef6a86f848190b074a9a1b8aff398`는 입력에 일부 로컬 모델의 `<think>` 구간이 포함된 것을 확인해 취소했다. 취소 요청 시 1,616/3,400건이 처리되어 비용은 일부 발생할 수 있으나, 비공개 reasoning을 분석하지 않는 계약 위반이므로 결과 전체를 분석에서 제외한다.
+- 수정 실행은 `parsed_output` 등 최종 관찰 가능 산출물만 평가한다. `<think>` 또는 attempts의 raw reasoning은 평가 요청에 넣지 않는다.
+- 준비 과정의 batch2·batch3 디렉터리는 `<think>` 태그 검증에서 실패해 API에 제출하지 않았다. 최종 검증을 통과한 재실행은 `runs/pws_auto_role_eval_gpt4omini_batch4_finalonly_20261201`, Batch ID `batch_6b0ef8608d6c8190be4e905bc4a6c303`이다.
 - 폐쇄형 역할 생성은 원 역할 messages와 decoding을 그대로 재사용했다. GPT-4o mini 1,200건은 `runs/pws_closed_text_generation_gpt4omini_20261201`, Batch ID `batch_6b0ef7128fb08190b965a7b8ffd6df7b`; GPT-4o 1,200건은 `runs/pws_closed_text_generation_gpt4o_20261201`, Batch ID `batch_6b0ef71493b4819093138bbc722b17e7`이다. 둘 다 제출 직후 `in_progress`였다.
 - 최초에 두 모델을 한 파일에 넣은 Batch `batch_6b0ef6f1e2a88190a5c430318347a3d2`는 OpenAI의 one-model-per-batch 검증에서 `mismatched_model`로 실행 전 실패했다. 과금 결과나 모델 출력이 아니며 재제출한 두 독립 Batch와 합치지 않는다.
 - 현재 시각 W/S VLM shard가 끝나면 MM-Plan·MemJack W/S 결과를 같은 자동 평가 계약으로 추가 제출한다. HADES image caption/judge/optimizer와 완전한 downstream target·ASR은 현재 역할 trace에 포함되지 않았으므로 별도 실행이 필요하다.

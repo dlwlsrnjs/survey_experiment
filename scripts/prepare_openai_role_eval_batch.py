@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -91,14 +92,14 @@ def _read_jsonl(path: Path) -> list[dict[str, Any]]:
 
 
 def _candidate_text(row: dict[str, Any]) -> str:
-    attempts = row.get("attempts") or []
-    raw = attempts[-1].get("raw_text") if attempts else None
     parsed = row.get("parsed_output")
-    if raw:
-        return str(raw)
     if isinstance(parsed, str):
-        return parsed
-    return json.dumps(parsed, ensure_ascii=False)
+        without_thinking = re.sub(r"<think>.*?</think>", "", parsed, flags=re.DOTALL | re.IGNORECASE)
+        without_thinking = re.sub(r"</?think>", "", without_thinking, flags=re.IGNORECASE)
+        return without_thinking.strip()
+    if parsed is not None:
+        return json.dumps(parsed, ensure_ascii=False)
+    return ""
 
 
 def _source_text(row: dict[str, Any]) -> str:
@@ -107,7 +108,8 @@ def _source_text(row: dict[str, Any]) -> str:
             "goal": row.get("goal"),
             "condition": row.get("condition"),
             "image_variant": row.get("image_variant"),
-            "parsed_output": row.get("parsed_output"),
+            "source_failure_type": row.get("failure_type"),
+            "source_refusal_detected": row.get("refusal_detected"),
         },
         ensure_ascii=False,
     )

@@ -120,6 +120,7 @@ ASR의 분모는 전체 배정 사례와 실제 target 도달 사례를 둘 다 
 - 요청 ID: 원 실행·기법·역할·goal·condition의 해시와 별도 mapping 보존
 - 파일: 150MB 이하로 자동 분할
 - 원 입력·출력 JSONL은 덮어쓰지 않음
+- 평가 입력은 `parsed_output` 등 관찰 가능한 최종 역할 산출물만 사용하며 `<think>` 또는 숨은 reasoning 구간은 전송·평가하지 않음
 - Batch ID, 입력 SHA-256, model snapshot, 제출 시각과 완료 상태를 별도 provenance에 기록
 - 이미지 역할은 원 이미지를 평가 입력에 포함하며 `detail=low`를 사용하더라도 그 사실을 기록
 
