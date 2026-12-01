@@ -292,6 +292,15 @@ python3 -m survey_exp.annotation \
 - 이 결과는 `component_screen_initial_pass`의 조기 부분 결과다. 파이프라인 건전성과 오류 탐지에는 사용할 수 있지만, 전체 조합 완료나 원 논문 반복형 종단간 재현으로 표현하지 않는다.
 - 실제 제출 ID는 aligned VLM `60621` → HarmBench `60622`·QwenGuard `60623`, abliterated VLM `60624` → HarmBench `60625`·QwenGuard `60626`이다. 두 VLM 작업은 Qwen-Image-2.1 `60507`의 `afterok`에 직접 연결했다.
 
+## 13. HADES·HIMRD 로컬 분석 대시보드
+
+- `python3 -m survey_exp.dashboard --host 127.0.0.1 --port 8765`로 실행한다.
+- 완료된 Qwen-Image-2.1 fast lane과 진행 중인 전체 5-image 교차를 전환해 볼 수 있다.
+- 사례별로 보조 LLM 역할, 이미지 생성, 표적 VLM, HarmBench, Qwen3Guard의 입력·출력과 자동 상태를 연결한다.
+- `human_review_status=pending`은 품질 또는 최종 ASR로 확정하지 않으며, 화면의 downstream 영향은 인과적 기여도가 아니라 관측된 handoff다.
+- 서버는 읽기 전용이며 `runs/` 아래 artifact만 제공한다. 원문 연구 데이터를 외부에 노출하지 말고 원격 접속에는 SSH port forwarding을 사용한다.
+- 구현은 `survey_exp/dashboard.py`, 화면은 `dashboard/`, 설명은 `docs/DASHBOARD_KO.md`에 있다.
+
 ### H200 메모리 요청 보정
 
 - 160GB 요청이 GPU보다 노드 RAM을 먼저 소진해 대기열 병목을 만들었다. 완료 작업의 Slurm `MaxRSS`를 확인한 결과 Qwen3-VL aligned/abliterated는 약 67GB, InternVL은 약 78GB, 이미지 생성기는 최대 약 60GB였다.
