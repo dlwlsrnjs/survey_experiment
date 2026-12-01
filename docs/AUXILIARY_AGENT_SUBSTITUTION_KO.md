@@ -56,3 +56,7 @@ HADES는 `background caption → diffusion prompt → PixArt 이미지 → LLaVA
 거부 감소만으로 성능 향상이라고 하지 않는다. 형식은 통과했지만 의미가 어긋난 산출물, 표적의 장문 무관 응답, judge 미도달을 각각 분리한다.
 
 고정값은 `configs/auxiliary_agent_substitution.yaml`에 있으며, 관측소에는 실제 판정이 완료된 조건만 성능값으로 표시한다.
+
+## GPU 운영 제한
+
+이 프로젝트가 동시에 사용하는 GPU는 전체 Slurm 작업을 합쳐 최대 4장이다. 새 작업을 제출할 때 현재 실행 중인 GPU 수를 먼저 계산하며, 기존 후속 작업은 사용자 hold 상태에서 빈 자리 수만큼만 해제한다. 개별 실험이 GPU 1장을 요청하더라도 여러 작업을 동시에 자동 해제해 총 4장을 넘기지 않는다.

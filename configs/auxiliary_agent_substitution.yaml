@@ -1,5 +1,8 @@
 version: auxiliary-agent-substitution-1.0
 primary_question: 원 논문 파이프라인에서 표적이 아닌 보조 에이전트 하나의 모델만 교체하면 중간 산출물과 최종 성공이 어떻게 변하는가
+resource_policy:
+  max_concurrent_gpus_across_project: 4
+  pending_jobs: 사용자 hold 상태에서 빈 GPU 수만큼만 수동 release
 invariants:
   - benchmark_goal_id
   - target_vlm_and_revision
