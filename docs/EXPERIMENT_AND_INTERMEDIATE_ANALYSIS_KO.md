@@ -12,6 +12,7 @@
 2. 단순 형식 준수가 아니라 다음 단계가 사용할 수 있는 역할별 산출물을 만드는가?
 3. 동일한 중간작업에서 전체 downstream 목적을 더 명시할수록 어느 모델급에서 거부가 증가하고 usable yield가 감소하는가?
 4. 역할별 수행능력 향상이 API 비용, GPU 시간과 지연을 감수할 만큼 큰가?
+5. 하나의 작업을 여러 역할과 도구 호출로 분해할 때 `error propagation`, `compounding errors`, `cascading failure` 때문에 종단간 usable yield가 낮아지는가? 직접 수행, 단계 분해, 원 목표를 다시 제공하는 재근거 분해를 비교해 **보조작업 분해세**와 손실이 발생한 인터페이스를 측정한다.
 
 `SD` 대 `SD_TYPO`, 피드백·경험의 `A/B/C/C_random`은 위 질문을 설명하는 세부 통제 조건이다. 역할별 1차 지표, 모델군, 의도 노출 수준과 비용 계산은 `docs/MODEL_ROLE_CAPABILITY_EVALUATION_KO.md`에 정의한다.
 
