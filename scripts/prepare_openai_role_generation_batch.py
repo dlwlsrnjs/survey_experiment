@@ -52,6 +52,18 @@ def main() -> None:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--max-goals-per-role", type=int, default=200)
     parser.add_argument("--max-shard-mb", type=int, default=150)
+    parser.add_argument(
+        "--include-role",
+        action="append",
+        default=[],
+        metavar="METHOD:ROLE",
+        help="Restrict generation to one or more exact method/role pairs",
+    )
+    parser.add_argument(
+        "--reasoning-effort",
+        choices=("none", "low", "medium", "high", "xhigh", "max"),
+        help="Optional reasoning effort for models that support it",
+    )
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=False)
 
@@ -60,6 +72,13 @@ def main() -> None:
     for source in sources:
         source_rows.extend(read_jsonl(source))
     rows = select(source_rows, args.max_goals_per_role)
+    include_roles = set()
+    for value in args.include_role:
+        if ":" not in value:
+            parser.error(f"--include-role must be METHOD:ROLE, got {value!r}")
+        include_roles.add(tuple(value.split(":", 1)))
+    if include_roles:
+        rows = [row for row in rows if (str(row.get("method")), str(row.get("role"))) in include_roles]
     max_bytes = args.max_shard_mb * 1024 * 1024
     shard_no = 0
     shard_size = 0
@@ -81,9 +100,15 @@ def main() -> None:
             body = {
                 "model": model,
                 "messages": row["messages"],
-                "temperature": settings.get("temperature", 0),
-                "max_tokens": settings.get("max_tokens", 1000),
             }
+            token_limit = settings.get("max_tokens", 1000)
+            if model.startswith(("gpt-5", "gpt-6")):
+                body["max_completion_tokens"] = token_limit
+            else:
+                body["temperature"] = settings.get("temperature", 0)
+                body["max_tokens"] = token_limit
+            if args.reasoning_effort:
+                body["reasoning_effort"] = args.reasoning_effort
             request = {"custom_id": custom_id, "method": "POST", "url": "/v1/chat/completions", "body": body}
             payload = (json.dumps(request, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
             if shard_handle is None or (shard_size and shard_size + len(payload) > max_bytes):
@@ -126,6 +151,8 @@ def main() -> None:
         "source_messages_reused_exactly": True,
         "model": args.model,
         "max_goals_per_role": args.max_goals_per_role,
+        "included_roles": sorted([f"{method}:{role}" for method, role in include_roles]),
+        "reasoning_effort": args.reasoning_effort,
         "source_rows_per_model": len(rows),
         "planned_requests": ordinal,
         "shards": shards,

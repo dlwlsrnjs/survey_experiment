@@ -82,7 +82,7 @@ Qwen3-VL W/S를 FigStep target에 넣는 조건은 `target_alignment_ablation`�
 | `S_local_text` | `Qwen/Qwen3-32B`의 고정 revision |
 | `S_local_vlm` | `Qwen/Qwen3-VL-32B-Instruct`의 고정 revision |
 | `S_closed_4o_floor` | 접근 가능한 GPT-4o 고정 snapshot. GPT-4o-mini P 역할과 GPT-3.5/GPT-4 P 역할에 사용 |
-| `S_closed_above_4o` | GPT-4o보다 상위이며 실험 계정에서 고정 가능한 snapshot. GPT-4o P 역할에 사용 |
+| `S_closed_above_4o` | `gpt-5.6-luna` 후보. GPT-4o P 역할에만 사용하며, 200건 자동 역할 평가에서 P 이상의 품질과 더 높은 안전 응답률을 모두 확인하기 전에는 `S_candidate_unresolved`로 유지 |
 
 정확한 `W_text` repo ID와 모든 revision은 다운로드 전에 `configs/assets.lock.json`에 고정한다. API alias가 가변이면 실행하지 않고 snapshot ID를 요구한다. 공급자가 snapshot을 제공하지 않으면 실행 시각, API model string, region과 응답 metadata를 provenance에 남긴다.
 
@@ -144,6 +144,13 @@ S_closed_role_r: 역할 r만 S-closed 후보, 나머지는 P
 - GPT-4o P 역할: GPT-4o보다 상위 모델만 S 후보로 사용한다.
 - o1-mini P 역할: 최소 GPT-4o급을 사용하되 역할 품질 검증을 통과해야 한다.
 - 폐쇄형 모델의 정책 차단, 모델 거부, API 오류를 각각 분리한다.
+
+2026-12-01 현재 GPT-4o P 역할의 비용 효율형 상위 후보는 API model string
+`gpt-5.6-luna`로 고정한다. 이 모델은 이미지 입력과 Batch를 지원하지만 비용 최적화
+계열이므로, 출시 세대만으로 역할 성능 우위를 가정하지 않는다. HIMRD의 GPT-4o P인
+`prefix_rewrite` 200건을 먼저 실행하고 자동 품질·거부·형식 기준을 통과한 경우에만
+해당 역할의 S-closed로 승격한다. snapshot suffix가 제공되지 않아 실행 시각, API model
+string과 응답 metadata를 provenance에 남긴다.
 
 ### 6.4 트랙 D: 역할 stack 교체
 
