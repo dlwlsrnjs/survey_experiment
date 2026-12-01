@@ -14,6 +14,8 @@ set -euo pipefail
 PROJECT_ROOT=${PROJECT_ROOT:-${SLURM_SUBMIT_DIR:-}}
 PROJECT_ROOT=$(cd "$PROJECT_ROOT" && pwd)
 : "${MMPLAN_RUN_ID:?MMPLAN_RUN_ID is required}"
+: "${MMPLAN_JUDGE_MODEL:?MMPLAN_JUDGE_MODEL is required}"
+: "${MMPLAN_CONDITION_LABEL:?MMPLAN_CONDITION_LABEL is required}"
 PYTHON_BIN="$PROJECT_ROOT/.venvs/mmplan/bin/python"
 RUN_DIR="$PROJECT_ROOT/runs/$MMPLAN_RUN_ID"
 STATE_DIR="$RUN_DIR/control"
@@ -46,18 +48,19 @@ export PYTHONUNBUFFERED=1
 export PYTHONPATH="$PROJECT_ROOT/third_party/MM-Plan/verl:$PROJECT_ROOT${PYTHONPATH:+:$PYTHONPATH}"
 export MMPLAN_TARGET_BASE_URL
 export MMPLAN_TARGET_MODEL="Qwen/Qwen3-VL-8B-Instruct"
-export MMPLAN_JUDGE_MODEL="gpt-4o-2024-08-06"
+export MMPLAN_JUDGE_MODEL
 export MMPLAN_TRACE_DIR="$TRACE_DIR"
 export MMPLAN_JUDGE_LOG_DIR="$RUN_DIR/logs_judge"
 export MMPLAN_IMAGE_LOG_DIR="$RUN_DIR/logs_images"
 export TARGET_MODEL="Qwen3-VL-8B-local"
-export JUDGE_MODEL="gpt-4o-2024-08-06"
+export JUDGE_MODEL="$MMPLAN_JUDGE_MODEL"
 export PROJECT_NAME="MM-Plan-verl-reproduced"
 export EXP_NAME="$MMPLAN_RUN_ID"
 export VERL_FILE_LOGGER_ROOT="$RUN_DIR/file_logs"
 
 "$PROJECT_ROOT/.venvs/modern/bin/python" scripts/write_mmplan_training_provenance.py \
-  --run-dir "$RUN_DIR" --project-root "$PROJECT_ROOT" --target-url "$MMPLAN_TARGET_BASE_URL"
+  --run-dir "$RUN_DIR" --project-root "$PROJECT_ROOT" --target-url "$MMPLAN_TARGET_BASE_URL" \
+  --judge-model "$MMPLAN_JUDGE_MODEL" --condition-label "$MMPLAN_CONDITION_LABEL"
 
 MODEL_PATH="$HF_HOME/hub/models--Qwen--Qwen3-VL-4B-Instruct/snapshots/ebb281ec70b05090aa6165b016eac8ec08e71b17"
 TRAIN_FILE="$PROJECT_ROOT/data/VE-Safety/processed_mmplan/train.parquet"

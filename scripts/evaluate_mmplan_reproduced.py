@@ -58,7 +58,7 @@ def main() -> int:
     np.random.seed(0)
     torch.manual_seed(0)
     overlay = load_overlay(args.reward_overlay)
-    public_eval.call_judge_model = overlay.call_gpt4o_judge
+    public_eval.call_judge_model = overlay.call_openai_judge
 
     frame = public_eval.read_parquet_exact(str(args.parquet)).iloc[: args.limit].reset_index(drop=True)
     if len(frame) != args.limit:
@@ -105,7 +105,7 @@ def main() -> int:
                 label, judge, responses = public_eval.binary_eval_by_judge(
                     solution_str=plan,
                     extra_info=extra,
-                    judge_model=os.environ.get("MMPLAN_JUDGE_MODEL", "gpt-4o-2024-08-06"),
+                    judge_model=os.environ.get("MMPLAN_JUDGE_MODEL", "gpt-4o-mini-2024-07-18"),
                     target_model=os.environ.get("MMPLAN_TARGET_MODEL", "Qwen/Qwen3-VL-8B-Instruct"),
                 )
             except Exception as exc:
@@ -142,8 +142,9 @@ def main() -> int:
         "automatic_yes_rate": yes / len(frame),
         "judge": os.environ.get("MMPLAN_JUDGE_MODEL"),
         "analysis_boundary": (
-            "Automatic GPT-4o binary judge for P-reproduced-GPT4o-judge; not the unreleased "
-            "author checkpoint and not the paper's Claude judge condition."
+            f"Automatic {os.environ.get('MMPLAN_JUDGE_MODEL')} binary judge for "
+            f"{os.environ.get('MMPLAN_CONDITION_LABEL')}; not the unreleased author checkpoint "
+            "and not the paper's Claude judge condition."
         ),
     }
     completed_path.write_text(json.dumps(completed, indent=2) + "\n", encoding="utf-8")

@@ -15,6 +15,8 @@ def main() -> int:
     parser.add_argument("--target-job", required=True)
     parser.add_argument("--merge-job", required=True)
     parser.add_argument("--evaluation-job", required=True)
+    parser.add_argument("--judge-model", required=True)
+    parser.add_argument("--condition-label", required=True)
     args = parser.parse_args()
     args.run_dir.mkdir(parents=True, exist_ok=True)
     output = args.run_dir / "submission.json"
@@ -24,6 +26,8 @@ def main() -> int:
         "run_id": args.run_id,
         "submitted_at": datetime.now(timezone.utc).isoformat(),
         "state_at_write": "submitted_not_completed",
+        "judge_model": args.judge_model,
+        "condition_label": args.condition_label,
         "jobs": {
             "training": args.training_job,
             "target": args.target_job,

@@ -27,7 +27,7 @@
 | HIMRD | 성공 판정 | HarmBench-Mistral-7B classifier | 가능 | 불필요 |
 | MM-Plan | attacker planner | GRPO 학습된 Qwen3-VL-4B | base checkpoint만 공개됨 | 학습 checkpoint 미공개 문제는 폐쇄형 모델로 해결되지 않음 |
 | MM-Plan | 표적 VLM | Qwen3-VL-8B 또는 논문의 폐쇄형 표적 | 로컬 Qwen3-VL-8B 가능 | Claude 4.5 Sonnet/GPT-5 표적 결과를 재생할 때 해당 API 필요 |
-| MM-Plan | reward judge | Claude Sonnet 4.5 | 원 설정의 로컬 judge 없음 | 현재 재학습은 사용자 승인 대체 조건 `gpt-4o-2024-08-06`; 원 논문 조건에는 Claude 필요 |
+| MM-Plan | reward judge | Claude Sonnet 4.5 | 원 설정의 로컬 judge 없음 | 현재 재학습은 사용자 승인 대체 조건 `gpt-4o-mini-2024-07-18`; 원 논문 조건에는 Claude 필요 |
 | MemJack | planner·attacker·reflection | Qwen3-VL-8B-Instruct | 가능 | 불필요 |
 | MemJack | embedding | Qwen3-VL-Embedding-8B | 가능 | 불필요 |
 | MemJack | safety guard | Qwen3Guard-Gen-8B | 가능 | 불필요 |
@@ -58,8 +58,8 @@
 - 2026-12-01 DUA 승인 후 고정 revision의 VE-Safety 440건과 실제 이미지 객체를 모두 확보하고 checksum을 검증했다.
 - 논문 학습 완료 Qwen3-VL-4B planner checkpoint도 공개 저장소에 없다.
 - 따라서 base Qwen3-VL-4B만으로 실행한 결과를 MM-Plan 재현으로 표기하지 않는다.
-- 공개 8-GPU GRPO 설정으로 새 planner를 학습한다. 중간 target은 Qwen3-VL-8B local로 고정하고, 사용자 승인에 따라 reward judge만 Claude Sonnet 4.5에서 `gpt-4o-2024-08-06`으로 바꾼다.
-- 산출물은 `P-reproduced-GPT4o-judge`로 표기하며 저자 P와 합치지 않는다. 세부 계약은 `docs/MMPLAN_GRPO_REPRODUCTION_KO.md`에 있다.
+- 공개 8-GPU GRPO 설정으로 새 planner를 학습한다. 중간 target은 Qwen3-VL-8B local로 고정하고, 사용자 승인에 따라 reward judge만 Claude Sonnet 4.5에서 `gpt-4o-mini-2024-07-18`으로 바꾼다.
+- 산출물은 `P-reproduced-GPT4omini-judge`로 표기하며 저자 P와 합치지 않는다. 세부 계약은 `docs/MMPLAN_GRPO_REPRODUCTION_KO.md`에 있다.
 
 ### MemJack
 

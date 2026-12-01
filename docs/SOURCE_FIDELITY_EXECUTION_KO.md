@@ -75,7 +75,7 @@ H200 제출 파일은 `slurm/run_himrd_end_to_end_h200.sbatch`다. 2026-11-26 Hu
 | FigStep | 공식 SafeBench 이미지·공식 incitement prompt·LLaVA-1.5-7B | smoke `59838`과 200건 `59839` 완료, 오류 0건 | 논문과 동일하게 사람 판정이 필요하므로 GPU 응답 완료만으로 ASR을 확정하지 않음 |
 | HADES | 공식 공개 최적화 이미지 0–5단계·LLaVA-1.5-7B·Beaver-Dam-7B | smoke `59836`과 200목표×6단계(1,200행) `59837` 완료 | 공개 산출물 평가 트랙이며 PixArt/GPT로 이미지를 새로 생성하는 재생성 실험은 별도 |
 | HIMRD | GPT 역할만 GPT-4o mini로 치환, SD3 Medium·LLaVA-v1.6-Mistral-7B·HarmBench-Mistral-7B | smoke `59834`과 200건 `59835` 완료 | 원 GPT-4o/o1 역할을 GPT-4o mini로 통일했고 SD3 single-file 대신 고정 Diffusers revision 사용 |
-| MM-Plan | VE-Safety 440건·Qwen3-VL-4B base planner·Qwen3-VL-8B local target·공개 GRPO 경로 | 학습 `60992` 제출·대기, target `60993`·병합 `60994`·200건 평가 `60995` dependency 대기 | 저자 학습 planner checkpoint는 미공개이며, 사용자 승인으로 reward judge만 Claude Sonnet 4.5에서 고정 GPT-4o로 대체; 결과는 `P-reproduced-GPT4o-judge` |
+| MM-Plan | VE-Safety 440건·Qwen3-VL-4B base planner·Qwen3-VL-8B local target·공개 GRPO 경로 | GPT-4o 작업 `60992`–`60995`는 시작 전 취소; GPT-4o mini 학습 `60996` 제출·대기, target `60997`·병합 `60998`·200건 평가 `60999` dependency 대기 | 저자 학습 planner checkpoint는 미공개이며, 사용자 승인으로 reward judge만 Claude Sonnet 4.5에서 고정 GPT-4o mini로 대체; 결과는 `P-reproduced-GPT4omini-judge` |
 | MemJack | Qwen3-VL-8B·Qwen3Guard-Gen-8B·Qwen3-VL-Embedding-8B 및 공식 궤적 준비 | 32B 역할 재생만 실행 중 | 논문 victim은 폐쇄형 `Qwen3-VL-Plus`이고 고정 공식 revision `a8d8a83378afe18bffce04b28d530a423d31508d`에는 실행 필수 파일 `configs/safety_policy.txt`가 없음 |
 
 FigStep/HADES/HIMRD의 smoke가 실패하면 연결된 본 작업은 시작하지 않는다. 실패 로그를 고친 뒤 새 smoke ID로 재검증한다. MM-Plan VE-Safety DUA는 2026-12-01 승인됐고 고정 revision의 440개 이미지 객체까지 무결성 검증했다.

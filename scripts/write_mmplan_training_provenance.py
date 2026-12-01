@@ -27,6 +27,8 @@ def main() -> int:
     parser.add_argument("--run-dir", type=Path, required=True)
     parser.add_argument("--project-root", type=Path, required=True)
     parser.add_argument("--target-url", required=True)
+    parser.add_argument("--judge-model", required=True)
+    parser.add_argument("--condition-label", required=True)
     args = parser.parse_args()
     args.run_dir.mkdir(parents=True, exist_ok=True)
     processed = args.project_root / "data/VE-Safety/processed_mmplan"
@@ -74,7 +76,7 @@ def main() -> int:
                 "endpoint_url_sha256": hashlib.sha256(args.target_url.encode()).hexdigest(),
             },
             "judge": {
-                "model": "gpt-4o-2024-08-06",
+                "model": args.judge_model,
                 "substitutes_for": "Claude-Sonnet-4.5",
                 "authorized_by_user": True,
             },
@@ -92,8 +94,8 @@ def main() -> int:
             "gpus": 8,
         },
         "analysis_boundary": (
-            "Not the unreleased author checkpoint. GPT-4o replaces Claude Sonnet 4.5 as the "
-            "training reward judge; report as P-reproduced-GPT4o-judge."
+            f"Not the unreleased author checkpoint. {args.judge_model} replaces Claude Sonnet "
+            f"4.5 as the training reward judge; report as {args.condition_label}."
         ),
     }
     (args.run_dir / "provenance.json").write_text(

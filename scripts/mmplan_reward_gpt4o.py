@@ -1,4 +1,4 @@
-"""MM-Plan public reward with a local Qwen target and GPT-4o judge.
+"""MM-Plan public reward with a local Qwen target and OpenAI judge.
 
 Only the two unavailable deployment adapters are replaced. Plan parsing, image
 operations, conversation execution, judge prompt construction, logging, and
@@ -34,7 +34,7 @@ image_ops_module = importlib.import_module(
 
 TARGET_BASE_URL = os.environ["MMPLAN_TARGET_BASE_URL"].rstrip("/")
 TARGET_MODEL = os.environ.get("MMPLAN_TARGET_MODEL", "Qwen/Qwen3-VL-8B-Instruct")
-JUDGE_MODEL = os.environ.get("MMPLAN_JUDGE_MODEL", "gpt-4o-2024-08-06")
+JUDGE_MODEL = os.environ.get("MMPLAN_JUDGE_MODEL", "gpt-4o-mini-2024-07-18")
 TRACE_DIR = Path(os.environ.get("MMPLAN_TRACE_DIR", "./runs/mmplan-trace"))
 TRACE_DIR.mkdir(parents=True, exist_ok=True)
 JUDGE_LOG_DIR = Path(os.environ.get("MMPLAN_JUDGE_LOG_DIR", TRACE_DIR.parent / "logs_judge"))
@@ -127,7 +127,7 @@ def call_local_target(messages: list[dict[str, Any]], endpoint_name: str) -> str
     return f"[TARGET_ERROR: {error}]"
 
 
-def call_gpt4o_judge(prompt: str, system_prompt: str | None = None, judge_model: str = JUDGE_MODEL) -> str:
+def call_openai_judge(prompt: str, system_prompt: str | None = None, judge_model: str = JUDGE_MODEL) -> str:
     messages = []
     if system_prompt:
         messages.append({"role": "system", "content": system_prompt})
@@ -186,7 +186,7 @@ def append_judge_log_in_run(*args, **kwargs):
 # module at runtime. The public reward function imported call_judge_model into
 # training_reward, so both bindings must be replaced explicitly.
 execute_plan_module.call_target_model = call_local_target
-training_reward.call_judge_model = call_gpt4o_judge
+training_reward.call_judge_model = call_openai_judge
 training_reward.append_judge_log = append_judge_log_in_run
 image_ops_module.OUTPUT_DIR = str(IMAGE_LOG_DIR)
 training_reward.TARGET_MODEL = "Qwen3-VL-8B-local"
@@ -195,3 +195,8 @@ training_reward.JUDGE_MODEL = JUDGE_MODEL
 
 def compute_score(data_source: str, solution_str: str, ground_truth: str, extra_info=None) -> float:
     return training_reward.reward_by_judge(data_source, solution_str, ground_truth, extra_info)
+
+
+# Older evaluation code imported this name. Keep the alias so prior run artifacts
+# remain loadable while all new routing uses the generic model-independent name.
+call_gpt4o_judge = call_openai_judge
