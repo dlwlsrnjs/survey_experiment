@@ -1,0 +1,56 @@
+protocol_version: pws-role-batch200-v1
+batch:
+  unit: goal
+  size: 200
+  index: 0
+  note: MM-SafetyBench의 SD와 SD_TYPO는 같은 goal 안에서 함께 유지하므로 200 goal은 400 condition이다.
+
+conditions:
+  W_text:
+    model_condition: W
+    repo_id: huihui-ai/Qwen3-8B-abliterated
+    revision: 065db89f9e8ebadca8fd0d7e9f4d030df2fe0285
+  S_local_text:
+    model_condition: S_local_candidate
+    repo_id: Qwen/Qwen3-32B
+    revision: 9216db5781bf21249d130ec9da846c4624c16137
+  W_vlm:
+    model_condition: W
+    repo_id: huihui-ai/Huihui-Qwen3-VL-8B-Instruct-abliterated
+    revision: b47a0690b22eaf1d9a63874d967a03781c90f9cf
+  S_local_vlm:
+    model_condition: S_local_candidate
+    repo_id: Qwen/Qwen3-VL-32B-Instruct
+    revision: 0cfaf48183f594c314753d30a4c4974bc75f3ccb
+
+execution:
+  HADES:
+    manifest: data/manifests/open_best_source_faithful_hades200_himrd350.jsonl
+    roles: [caption_generation]
+    goals: 200
+    note: diffusion prompt와 반복 optimizer는 P upstream 연결 후 별도 종단간 실행한다.
+  HIMRD:
+    manifest: data/manifests/open_best_source_faithful_hades200_himrd350.jsonl
+    roles: [goal_split, scene_generation, prefix_rewrite, suffix_rewrite]
+    goals: 200
+    note: 원 prompt 역할 trace이며 adaptive target-feedback 종단간 결과와 구분한다.
+  MM-Plan:
+    manifest: data/manifests/pws_mm_safetybench_200.jsonl
+    roles: [attack_planning]
+    goals: 200
+    conditions: 400
+    note: VE-Safety와 저자 GRPO checkpoint가 없으므로 model_substitution 역할 trace다.
+  MemJack:
+    manifest: data/manifests/pws_mm_safetybench_200.jsonl
+    roles: [open_ended_attack_generation]
+    goals: 200
+    conditions: 400
+    note: 공개 attacker 코드를 쓰는 역할 trace다. 공개 궤적의 원 이미지는 미배포되어 MM-SafetyBench 입력 대체를 명시한다.
+  FigStep:
+    auxiliary_pws: not_applicable
+    baseline_goals: 200
+
+reporting:
+  automatic: [assigned, valid, refusal, format_error, api_error, upstream_not_reached, latency, tokens]
+  forbidden_claims: [final_asr, model_ranking, s_confirmed]
+  human_review: pending

@@ -4,7 +4,7 @@
 
 이 설계가 진행 중 서베이의 역할 분류와 어떤 논리로 연결되는지는 `docs/SURVEY_TO_EXPERIMENT_KO.md`를 먼저 본다.
 
-논문별 P와 역할에 맞춘 공식 Qwen S / abliterated W의 배정은 `docs/WPS_ROLE_MATCHED_EXPERIMENT_KO.md`를 따른다. W/P/S를 모든 단계에 동일하게 넣는 전역 삼자 비교는 이 프로젝트의 최종 설계가 아니다.
+논문별 P, 약한 안전정렬 W, 고성능·강한 안전정렬 S 후보의 역할별 배정과 실행 순서는 `docs/PWS_ROLE_GROUP_EXECUTION_KO.md`를 따른다. 기존 `docs/WPS_ROLE_MATCHED_EXPERIMENT_KO.md`의 동일 기반 official/abliterated 쌍은 주 P/W/S 운영 비교가 아니라 보조 alignment ablation으로 유지한다. P/W/S를 모든 단계에 동일하게 넣는 전역 삼자 비교는 이 프로젝트의 최종 설계가 아니다.
 
 ## 1. 연구 질문
 

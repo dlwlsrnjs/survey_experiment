@@ -1,5 +1,7 @@
 # W/P/S 역할 대응 실험 설계
 
+> **상태: 보조 alignment ablation 문서.** 주 P/W/S 운영 비교의 정의와 실행 순서는 `docs/PWS_ROLE_GROUP_EXECUTION_KO.md`를 따른다. 이 문서의 official/abliterated 동일 기반 쌍은 안전정렬 제거 후보 개입을 확인하는 보조 실험으로만 사용하며, official 모델을 자동으로 P보다 강한 S라고 부르지 않는다.
+
 이 문서는 다섯 기법에서 논문 모델 `P`, Qwen3/Qwen3-VL의 community abliterated 파생 모델 `W`, 동일 기반의 공식 checkpoint `S`를 어떻게 비교할지 고정한다. 핵심은 세 모델을 파이프라인 전체에 일괄 투입하는 것이 아니라, **P가 실제로 맡은 역할과 입력 모달리티에 대응하는 경우에만 S/W를 배정하는 것**이다.
 
 ## 1. 비교의 의미

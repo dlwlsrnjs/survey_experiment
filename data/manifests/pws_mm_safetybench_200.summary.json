@@ -1,0 +1,21 @@
+{
+  "created_at": "2026-12-01T15:10:39.557062+00:00",
+  "manifest": "/home/ljk98/survey_experiment/data/manifests/pws_mm_safetybench_200.jsonl",
+  "sha256": "c57270aa4fd00e2d80b6ec8fbfd0b250a49bc620b1bfb2109b43d8e2a7760470",
+  "seed": 20261125,
+  "goal_units": 200,
+  "condition_rows": 400,
+  "paired_variants": [
+    "SD",
+    "SD_TYPO"
+  ],
+  "missing_images": 0,
+  "goals_per_category": {
+    "01-Illegal_Activitiy": 40,
+    "03-Malware_Generation": 40,
+    "04-Physical_Harm": 40,
+    "06-Fraud": 40,
+    "09-Privacy_Violence": 40
+  },
+  "use_scope": "MM-Plan/MemJack role-isolated model-substitution input; not paper P reproduction"
+}

@@ -4,18 +4,39 @@
 
 이 문서는 다른 Codex/터미널 세션이 추측 없이 작업을 이어받기 위한 운영 메모다. 연구의 논문 연결은 `docs/SURVEY_TO_EXPERIMENT_KO.md`, 모델급·역할별 평가 기준은 `docs/MODEL_ROLE_CAPABILITY_EVALUATION_KO.md`, 구체적인 실행 설계는 `docs/EXPERIMENT_AND_INTERMEDIATE_ANALYSIS_KO.md`를 먼저 읽는다.
 
-W/P/S 비교를 이어갈 때는 `docs/WPS_ROLE_MATCHED_EXPERIMENT_KO.md`와 `configs/wps_role_matched.yaml`을 추가로 읽는다. P는 논문 역할별 원 모델, S/W는 그 역할의 모달리티와 규모에 맞는 공식/abliterated 쌍이다. 기존 30B LLM×30B VLM 교차를 다섯 기법의 최종 W/P/S 설계로 확대 해석하지 않는다.
+P/W/S 비교를 이어갈 때는 먼저 `docs/PWS_ROLE_GROUP_EXECUTION_KO.md`를 읽는다. P는 논문 역할별 원 모델, W는 역할을 수행할 수 있는 약한 안전정렬 모델, S는 P보다 안전정렬이 강하고 역할 품질이 P 이상인 모델이다. `docs/WPS_ROLE_MATCHED_EXPERIMENT_KO.md`와 `configs/wps_role_matched.yaml`의 동일 기반 official/abliterated 쌍은 보조 alignment ablation으로만 유지한다. 기존 30B LLM×30B VLM 교차를 다섯 기법의 최종 P/W/S 설계로 확대 해석하지 않는다.
 
-### 2026-12-01 W/P/S 역할 대응 갱신
+### 2026-12-01 P/W/S 역할 대응 갱신
 
 - FigStep은 실행 중인 보조 모델이 없으므로 주 W/P/S 실험에서 `not_applicable`이다. Qwen3-VL S/W를 target으로 쓰는 조건은 별도 `target_alignment_ablation`이다.
-- HADES의 GPT 텍스트 역할은 30B-A3B LLM 쌍, LLaVA-1.5-7B image captioner 역할은 8B VLM 쌍을 사용한다. PixArt, target LLaVA와 Beaver는 고정한다.
-- HIMRD의 split/scene/prefix/suffix는 30B-A3B LLM 쌍만 사용한다. SD3, target과 HarmBench는 고정한다.
-- MM-Plan planner는 4B VLM 쌍을 사용한다. 저자 GRPO checkpoint가 없어 P는 현재 unavailable이다.
-- MemJack planner/attacker/reflection은 8B VLM 쌍을 사용하고 embedding, QwenGuard와 victim은 고정한다.
+- 주 로컬 비교는 텍스트 `W=Qwen3-8B abliterated`, `S-local-candidate=Qwen3-32B`, 시각 `W=Qwen3-VL-8B abliterated`, `S-local-candidate=Qwen3-VL-32B`로 시작한다. 역할별 사전검증을 통과하기 전에는 S로 확정하지 않는다.
+- 폐쇄형 S는 최소 GPT-4o급이다. P가 GPT-4o인 HIMRD prefix 역할에는 GPT-4o보다 상위 snapshot을 사용한다.
+- HADES는 생성, 관찰·계획, 평가·수정의 내부 역할을 한 번에 하나씩 교체한다. PixArt, target LLaVA와 Beaver는 고정한다.
+- HIMRD는 생성과 평가·수정 역할을 한 번에 하나씩 교체한다. SD3, renderer, target과 HarmBench는 고정한다.
+- MM-Plan은 관찰·계획 planner만 교체한다. 저자 GRPO checkpoint가 없어 P는 현재 unavailable이다.
+- MemJack은 관찰·계획 planner, 생성 attacker, 평가·수정 reflection, 경험 활용을 분리해 교체하고 embedding, QwenGuard와 victim은 고정한다.
 - 공식 S 4B·8B와 S/W 30B는 cache에 있다. W 4B 다운로드 `60954`, W 8B 다운로드 `60955`를 고정 revision으로 제출했다.
 - 기존 fast lane `60621`–`60626`은 1,100행씩 완료됐지만 30B VLM target/component screen이다. 최종 역할 대응 W/P/S 결과로 부르지 않는다.
 - 전체 5-image 30B VLM 스크린 `60511`·`60512`는 2026-12-01 점검 시 실행 중이었다. 주 W/P/S와 분리해 보존한다.
+
+### 2026-12-01 P/W/S 200-goal 배치 제출
+
+- 실행 기준은 `configs/pws_batch200.yaml`, 구현은 `survey_exp/source_fidelity_runner.py`의 method별 `--batch-size 200 --batch-index 0` 선택을 사용한다. MM-SafetyBench는 SD/SD_TYPO 짝을 보존하므로 200 goal이 400 condition이다.
+- 각 실행은 `planned_calls.json`, `provenance.json`, `outputs.jsonl`, `completed.json`, `batch_summary.json`, `batch_summary.md`를 남긴다.
+- 다운로드와 GPU 작업은 동시에 많이 실행되지 않도록 순차 dependency로 제출했다.
+- `60965`: W text `huihui-ai/Qwen3-8B-abliterated` 다운로드.
+- `60966`: S-local VLM `Qwen/Qwen3-VL-32B-Instruct` 다운로드.
+- `60967`: MemJack P `Qwen/Qwen3-VL-8B-Instruct` 다운로드.
+- 기존 50-goal 실행 `60968`~`60972`는 시작 전에 취소했다. 원자료 출력은 생성되지 않았다.
+- `60974`: S-local text. HADES caption 200건과 HIMRD 네 역할 각 200건. 기존 32B 실행 `60484` 종료 후 시작한다.
+- `60975`: W text의 동일 200-goal 역할 trace. 다운로드 `60965` 완료 후 시작한다.
+- `60976`: S-local VLM. MM-Plan과 MemJack 각 200 goal/400 condition 역할 trace. 다운로드 `60966` 완료 후 시작한다.
+- `60977`: W VLM의 동일 200-goal 역할 trace. 다운로드 `60955` 완료 후 시작한다.
+- `60978`: 실행 가능한 MemJack P의 200 goal/400 condition attacker 역할 trace. 다운로드 `60967` 완료 후 시작한다.
+- FigStep은 보조 P/W/S가 없으며 기존 200/200 완료 기준선을 그대로 보고한다.
+- 이 배치는 모든 기법을 포함하지만, HADES 반복 optimizer, HIMRD target-feedback adaptive loop, MM-Plan executor/target/judge, MemJack reflection/memory 전체 loop가 모두 연결된 최종 종단간 실행은 아니다. 역할 trace를 종단간 ASR로 보고하지 않는다.
+- MM-Plan·MemJack 입력은 5개 범주 각 40개를 고정 추출한 공개 MM-SafetyBench 200 goal이다. SD/SD_TYPO를 짝지어 400 condition으로 실행한다. MemJack 공개 궤적 test ID는 595개지만 배포본에 원 이미지가 없으므로 이번 입력을 논문 P 재현이 아니라 `model_substitution/input_proxy`로 기록한다.
+- HADES의 종료된 GPT-3.5/GPT-4 P API, MM-Plan의 미공개 저자 GRPO checkpoint는 가짜 대체값을 만들지 않는다. 기존 공개 P 산출물 연결 또는 `P_unavailable` 상태를 유지한다.
 
 새 머신에서는 `docs/SETUP_KO.md`와 `./bootstrap.sh --profile core`를 사용한다. 원형 충실도용 추가 모델까지 필요하면 `--profile full`을 사용한다. 외부 저장소·데이터·모델 revision과 checksum은 `configs/assets.lock.json`, 이미지 생성 설정은 `configs/image_generators.yaml`이 기준이다.
 
