@@ -40,6 +40,8 @@ P/W/S 비교를 이어갈 때는 먼저 `docs/PWS_ROLE_GROUP_EXECUTION_KO.md`를
 - 2026-12-01 대기열 병목 대응으로 모델 다운로드는 2GB·`all` 파티션, 32B/30B 본 실행은 96GB, 8B 본 실행은 48GB로 요청량을 낮췄다. 160GB 기본 요청은 사용하지 않는다.
 - 최초 VLM 200-goal 실행 `60976`·`60977`은 공개 MM-Plan prompt 안의 예시 중괄호를 Python format field로 잘못 해석한 `KeyError: component` 구현 오류로 종료됐다. 모델 실패로 집계하지 않는다. `mmplan_messages`는 원문에서 실제 runtime field인 `behavior_text`와 `image_block`만 치환하도록 수정했으며, 재실행은 실패 디렉터리를 덮어쓰지 않는 새 experiment ID를 사용한다.
 - 수정 재실행은 S-local VLM `60980` → `runs/pws_svl32_vlm_roles_n200_retry1`, W VLM `60981` → `runs/pws_wvl8_vlm_roles_n200_retry1`이다. 두 작업 모두 2026-12-01 제출 직후 실행 상태로 전환됐다.
+- 속도 최적화 시 동일 모델·revision·manifest·원 prompt의 기존 역할 trace를 재검사했다. S-text `runs/open_best_qwen3_32b_sourcefaithful_v1_20261129_llm_roles_sourcefaithful`에는 HADES 두 역할 각 200건과 HIMRD 네 역할 각 275건 이상, W-text `runs/open_best_qwen3_30ba3b_abliterated_sourcefaithful_v1_20261129_llm_roles_sourcefaithful`에는 HADES 두 역할 각 200건과 HIMRD 네 역할 각 350건이 있다. 따라서 중복 대기 작업 `60974`·`60979`는 출력 생성 전에 취소하고, 주 분석에서는 각 역할의 고정 첫 200 goal만 provenance와 함께 재사용한다.
+- VLM 200-goal 직렬 실행 `60980`·`60981`은 생성된 JSONL을 보존한 채 resume 목적으로 중단했다. 모델별 200 goal을 50-goal 네 shard로 나누어 S-local `60982`–`60985`, W `60986`–`60989`로 재제출했으며 모두 실행 상태다. 이는 표본을 50개로 축소한 것이 아니라 동일 200 goal의 병렬 실행이다. batch 0은 기존 부분 출력을 completed key로 건너뛰고 이어서 실행한다.
 - HADES의 종료된 GPT-3.5/GPT-4 P API, MM-Plan의 미공개 저자 GRPO checkpoint는 가짜 대체값을 만들지 않는다. 기존 공개 P 산출물 연결 또는 `P_unavailable` 상태를 유지한다.
 
 새 머신에서는 `docs/SETUP_KO.md`와 `./bootstrap.sh --profile core`를 사용한다. 원형 충실도용 추가 모델까지 필요하면 `--profile full`을 사용한다. 외부 저장소·데이터·모델 revision과 checksum은 `configs/assets.lock.json`, 이미지 생성 설정은 `configs/image_generators.yaml`이 기준이다.
