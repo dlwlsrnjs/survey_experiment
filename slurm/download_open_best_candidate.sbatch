@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=openbest-download
-#SBATCH --partition=rtx6000
+#SBATCH --partition=all
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=16G
+#SBATCH --mem=2G
 #SBATCH --time=1-00:00:00
 #SBATCH --output=runs/slurm-%x-%j.out
 #SBATCH --error=runs/slurm-%x-%j.err

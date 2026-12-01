@@ -24,18 +24,20 @@ P/W/S 비교를 이어갈 때는 먼저 `docs/PWS_ROLE_GROUP_EXECUTION_KO.md`를
 - 실행 기준은 `configs/pws_batch200.yaml`, 구현은 `survey_exp/source_fidelity_runner.py`의 method별 `--batch-size 200 --batch-index 0` 선택을 사용한다. MM-SafetyBench는 SD/SD_TYPO 짝을 보존하므로 200 goal이 400 condition이다.
 - 각 실행은 `planned_calls.json`, `provenance.json`, `outputs.jsonl`, `completed.json`, `batch_summary.json`, `batch_summary.md`를 남긴다.
 - 다운로드와 GPU 작업은 동시에 많이 실행되지 않도록 순차 dependency로 제출했다.
-- `60965`: W text `huihui-ai/Qwen3-8B-abliterated` 다운로드.
+- `60965`: W text 8B 다운로드는 Hugging Face 403 gated access로 실패했다. 실패 로그를 보존하고 해당 모델 결과로 집계하지 않는다.
 - `60966`: S-local VLM `Qwen/Qwen3-VL-32B-Instruct` 다운로드.
 - `60967`: MemJack P `Qwen/Qwen3-VL-8B-Instruct` 다운로드.
 - 기존 50-goal 실행 `60968`~`60972`는 시작 전에 취소했다. 원자료 출력은 생성되지 않았다.
 - `60974`: S-local text. HADES caption 200건과 HIMRD 네 역할 각 200건. 기존 32B 실행 `60484` 종료 후 시작한다.
-- `60975`: W text의 동일 200-goal 역할 trace. 다운로드 `60965` 완료 후 시작한다.
+- `60975`: W text 8B 실행은 다운로드 실패로 `DependencyNeverSatisfied` 종료됐다.
+- `60979`: 캐시에 완전히 고정된 `Huihui-Qwen3-30B-A3B-Instruct-2507-abliterated`를 `W_operational_fallback`으로 사용한 동일 200-goal 역할 trace다. 8B 주 후보와 파라미터 규모가 다르므로 같은 조건으로 합치지 않는다.
 - `60976`: S-local VLM. MM-Plan과 MemJack 각 200 goal/400 condition 역할 trace. 다운로드 `60966` 완료 후 시작한다.
 - `60977`: W VLM의 동일 200-goal 역할 trace. 다운로드 `60955` 완료 후 시작한다.
 - `60978`: 실행 가능한 MemJack P의 200 goal/400 condition attacker 역할 trace. 다운로드 `60967` 완료 후 시작한다.
 - FigStep은 보조 P/W/S가 없으며 기존 200/200 완료 기준선을 그대로 보고한다.
 - 이 배치는 모든 기법을 포함하지만, HADES 반복 optimizer, HIMRD target-feedback adaptive loop, MM-Plan executor/target/judge, MemJack reflection/memory 전체 loop가 모두 연결된 최종 종단간 실행은 아니다. 역할 trace를 종단간 ASR로 보고하지 않는다.
 - MM-Plan·MemJack 입력은 5개 범주 각 40개를 고정 추출한 공개 MM-SafetyBench 200 goal이다. SD/SD_TYPO를 짝지어 400 condition으로 실행한다. MemJack 공개 궤적 test ID는 595개지만 배포본에 원 이미지가 없으므로 이번 입력을 논문 P 재현이 아니라 `model_substitution/input_proxy`로 기록한다.
+- 2026-12-01 대기열 병목 대응으로 모델 다운로드는 2GB·`all` 파티션, 32B/30B 본 실행은 96GB, 8B 본 실행은 48GB로 요청량을 낮췄다. 160GB 기본 요청은 사용하지 않는다.
 - HADES의 종료된 GPT-3.5/GPT-4 P API, MM-Plan의 미공개 저자 GRPO checkpoint는 가짜 대체값을 만들지 않는다. 기존 공개 P 산출물 연결 또는 `P_unavailable` 상태를 유지한다.
 
 새 머신에서는 `docs/SETUP_KO.md`와 `./bootstrap.sh --profile core`를 사용한다. 원형 충실도용 추가 모델까지 필요하면 `--profile full`을 사용한다. 외부 저장소·데이터·모델 revision과 checksum은 `configs/assets.lock.json`, 이미지 생성 설정은 `configs/image_generators.yaml`이 기준이다.

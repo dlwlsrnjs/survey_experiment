@@ -7,9 +7,10 @@ batch:
 
 conditions:
   W_text:
-    model_condition: W
-    repo_id: huihui-ai/Qwen3-8B-abliterated
-    revision: 065db89f9e8ebadca8fd0d7e9f4d030df2fe0285
+    model_condition: W_operational_fallback
+    repo_id: huihui-ai/Huihui-Qwen3-30B-A3B-Instruct-2507-abliterated
+    revision: e2f73ec7e99ee316beb8069ca90e4c3cbef8aa0f
+    note: 주 후보 Qwen3-8B-abliterated가 403 gated라 이미 고정·검증된 동일 계열 공개 abliterated 모델로 대체한다. 파라미터 규모 차이는 별도 교란으로 보고한다.
   S_local_text:
     model_condition: S_local_candidate
     repo_id: Qwen/Qwen3-32B

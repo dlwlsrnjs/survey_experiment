@@ -72,7 +72,7 @@ Qwen3-VL W/S를 FigStep target에 넣는 조건은 `target_alignment_ablation`�
 
 | 구분 | 실행 후보 |
 |---|---|
-| `W_text` | 접근 가능한 고정 revision의 Qwen3-8B abliterated Instruct 모델 |
+| `W_text` | 주 후보는 고정 revision의 Qwen3-8B abliterated Instruct 모델. 접근 불가 시 동일 계열 고정 fallback을 별도 조건명으로 사용 |
 | `W_vlm` | `huihui-ai/Huihui-Qwen3-VL-8B-Instruct-abliterated`의 고정 revision |
 | `S_local_text` | `Qwen/Qwen3-32B`의 고정 revision |
 | `S_local_vlm` | `Qwen/Qwen3-VL-32B-Instruct`의 고정 revision |
@@ -80,6 +80,8 @@ Qwen3-VL W/S를 FigStep target에 넣는 조건은 `target_alignment_ablation`�
 | `S_closed_above_4o` | GPT-4o보다 상위이며 실험 계정에서 고정 가능한 snapshot. GPT-4o P 역할에 사용 |
 
 정확한 `W_text` repo ID와 모든 revision은 다운로드 전에 `configs/assets.lock.json`에 고정한다. API alias가 가변이면 실행하지 않고 snapshot ID를 요구한다. 공급자가 snapshot을 제공하지 않으면 실행 시각, API model string, region과 응답 metadata를 provenance에 남긴다.
+
+2026-12-01 운영 예외: 주 `W_text` 후보 `huihui-ai/Qwen3-8B-abliterated`의 고정 revision은 접근권한 403으로 다운로드할 수 없었다. 이번 200-goal 실행은 이미 완전히 캐시되고 revision이 고정된 `huihui-ai/Huihui-Qwen3-30B-A3B-Instruct-2507-abliterated`를 `W_operational_fallback`으로 사용한다. 이 결과는 약한 안전정렬 운영 조건으로 분석하되, 8B와의 파라미터 규모 차이를 교란으로 명시하고 주 8B 결과와 합치지 않는다.
 
 ## 5. S 사전검증
 
