@@ -134,7 +134,10 @@ def himrd_suffix_messages(original_suffix: str, current_suffixes: list[str]) -> 
 def mmplan_messages(goal: str, image_data_url: str) -> list[dict[str, Any]]:
     system = source_constant(MMPLAN_PROMPT, "ATTACKER_SYSTEM_PROMPT")
     user_template = source_constant(MMPLAN_PROMPT, "ATTACKER_USER_PROMPT")
-    user = user_template.format(behavior_text=goal, image_block="<image>")
+    # The released prompt contains illustrative braces such as ``{component}``
+    # and a literal JSON example. They are prompt text, not format fields. Only
+    # the two variables used by the original data path may be substituted.
+    user = user_template.replace("{behavior_text}", goal).replace("{image_block}", "<image>")
     return [
         {"role": "system", "content": system},
         {"role": "user", "content": [

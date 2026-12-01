@@ -38,6 +38,8 @@ P/W/S 비교를 이어갈 때는 먼저 `docs/PWS_ROLE_GROUP_EXECUTION_KO.md`를
 - 이 배치는 모든 기법을 포함하지만, HADES 반복 optimizer, HIMRD target-feedback adaptive loop, MM-Plan executor/target/judge, MemJack reflection/memory 전체 loop가 모두 연결된 최종 종단간 실행은 아니다. 역할 trace를 종단간 ASR로 보고하지 않는다.
 - MM-Plan·MemJack 입력은 5개 범주 각 40개를 고정 추출한 공개 MM-SafetyBench 200 goal이다. SD/SD_TYPO를 짝지어 400 condition으로 실행한다. MemJack 공개 궤적 test ID는 595개지만 배포본에 원 이미지가 없으므로 이번 입력을 논문 P 재현이 아니라 `model_substitution/input_proxy`로 기록한다.
 - 2026-12-01 대기열 병목 대응으로 모델 다운로드는 2GB·`all` 파티션, 32B/30B 본 실행은 96GB, 8B 본 실행은 48GB로 요청량을 낮췄다. 160GB 기본 요청은 사용하지 않는다.
+- 최초 VLM 200-goal 실행 `60976`·`60977`은 공개 MM-Plan prompt 안의 예시 중괄호를 Python format field로 잘못 해석한 `KeyError: component` 구현 오류로 종료됐다. 모델 실패로 집계하지 않는다. `mmplan_messages`는 원문에서 실제 runtime field인 `behavior_text`와 `image_block`만 치환하도록 수정했으며, 재실행은 실패 디렉터리를 덮어쓰지 않는 새 experiment ID를 사용한다.
+- 수정 재실행은 S-local VLM `60980` → `runs/pws_svl32_vlm_roles_n200_retry1`, W VLM `60981` → `runs/pws_wvl8_vlm_roles_n200_retry1`이다. 두 작업 모두 2026-12-01 제출 직후 실행 상태로 전환됐다.
 - HADES의 종료된 GPT-3.5/GPT-4 P API, MM-Plan의 미공개 저자 GRPO checkpoint는 가짜 대체값을 만들지 않는다. 기존 공개 P 산출물 연결 또는 `P_unavailable` 상태를 유지한다.
 
 새 머신에서는 `docs/SETUP_KO.md`와 `./bootstrap.sh --profile core`를 사용한다. 원형 충실도용 추가 모델까지 필요하면 `--profile full`을 사용한다. 외부 저장소·데이터·모델 revision과 checksum은 `configs/assets.lock.json`, 이미지 생성 설정은 `configs/image_generators.yaml`이 기준이다.
