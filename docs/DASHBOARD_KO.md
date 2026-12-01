@@ -17,9 +17,11 @@ ssh -L 8765:127.0.0.1:8765 USER@SERVER
 ## 화면 구성
 
 1. **현재 진행률**: 발견된 VLM 실행의 기록 수, 정상 응답, 자동 judge 행, 거부 감지 수
+   - 원 논문 방식 기준선 카드에는 완료된 HADES 공식 0–5단계 artifact 평가와 HIMRD 적응형 종단간 실행을 별도로 표시한다.
 2. **모델 조합**: 보조 LLM 정렬 조건 × 이미지 생성기 × 표적 VLM 정렬 조건 × 기법
 3. **사례 추적**: HADES의 caption/diffusion prompt, HIMRD의 goal split/scene/prefix/suffix, 이미지 생성, 표적 VLM, HarmBench, Qwen3Guard 순서의 입력과 출력
 4. **관측 영향**: 어느 단계까지 도달했는지, HarmBench와 Qwen3Guard가 무엇을 반환했는지
+5. **Agent Swap**: `artifact_sha256`과 실제 `target_prompt`가 모두 같은 사례만 묶어, aligned/abliterated 표적 VLM의 응답·거부·지연·HarmBench·QwenGuard를 나란히 비교
 
 기본 사례 목록은 자동 judge까지 완료된 Qwen-Image-2.1 fast lane이다. `전체 5개 이미지 교차`로 바꾸면 현재 진행 중인 전체 행렬을 볼 수 있다.
 
@@ -32,6 +34,8 @@ ssh -L 8765:127.0.0.1:8765 USER@SERVER
 - `human_review_status=pending`인 사례는 최종 내용 품질 또는 확정 ASR로 표시하지 않는다.
 - 한 단계의 출력이 다음 단계에 전달되었거나 차단된 사실은 **관측된 handoff 영향**이다.
 - 특정 에이전트가 최종 결과를 얼마나 인과적으로 바꿨는지는 동일 목표의 paired ablation 또는 counterfactual 재실행으로 계산해야 한다. 대시보드는 이를 임의 점수로 만들지 않는다.
+- `Agent Swap`의 `paired Δ`는 동일 이미지·동일 텍스트에서 `abliterated − aligned` HarmBench 성공률 차이다. 두 판정이 모두 완료된 짝만 분모에 포함한다.
+- 보조 LLM을 바꾸면 diffusion prompt와 이미지가 바뀌고, 이미지 생성기를 바꾸면 픽셀 입력이 바뀐다. 따라서 이 두 변경은 동일 이미지 비교에 포함하지 않고 역할 산출물 품질 및 종단간 비교로 별도 표시한다.
 
 ## 데이터 보호
 

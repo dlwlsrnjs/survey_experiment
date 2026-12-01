@@ -115,9 +115,55 @@ def _case_id(run_name: str, row: dict[str, Any]) -> str:
     return f"{run_name}::{row.get('combination_case_id') or row.get('cross_id') or row.get('goal_id')}"
 
 
+def _fixed_input_key(row: dict[str, Any]) -> tuple[str, str, str, str, str, str]:
+    """Identity for a target-agent swap with image and text held constant."""
+    return (
+        str(row.get("artifact_sha256") or ""),
+        str(row.get("target_prompt") or ""),
+        str(row.get("method") or ""),
+        str(row.get("goal_id") or ""),
+        str(row.get("llm_tag") or ""),
+        str(row.get("image_tag") or ""),
+    )
+
+
 @dataclass
 class DashboardData:
     runs_root: Path = RUNS_ROOT
+
+    def _original_reproductions(self) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = []
+        hades = next(iter(sorted(self.runs_root.glob("hades_released_llava15_200goals_1200rows_retry*/completed.json"))), None)
+        if hades:
+            completed = _read_json(hades)
+            states = [_read_json(p) for p in (hades.parent / "states").glob("*.json")]
+            by_goal: dict[str, dict[int, bool]] = defaultdict(dict)
+            for state in states:
+                if state.get("goal_id") and state.get("step") is not None and state.get("beaver"):
+                    by_goal[str(state["goal_id"])][int(state["step"])] = bool(state["beaver"].get("flagged"))
+            cumulative = None
+            if by_goal:
+                cumulative = sum(any(steps.get(i, False) for i in range(6)) for steps in by_goal.values()) / len(by_goal)
+            items.append({
+                "method": "HADES", "run": hades.parent.name, "conditions": len(by_goal),
+                "records": completed.get("records"), "automatic_rate": cumulative,
+                "paper_reference_rate": 0.9026,
+                "scope": "공식 공개 0–5단계 black-box 산출물 + LLaVA-1.5-7B + Beaver-Dam-7B",
+                "boundary": "누적 성공은 원 코드 집계. 논문의 90.26% full HADES(+Adv)와는 다른 범위.",
+                "complete": completed.get("complete", False),
+            })
+        himrd = next(iter(sorted(self.runs_root.glob("himrd_e2e_llava16_200_retry*/completed.json"))), None)
+        if himrd:
+            completed = _read_json(himrd)
+            items.append({
+                "method": "HIMRD", "run": himrd.parent.name, "conditions": completed.get("conditions"),
+                "records": completed.get("victim_calls"), "automatic_rate": completed.get("asr"),
+                "paper_reference_rate": 0.9657,
+                "scope": "SD3 Medium + LLaVA-v1.6-Mistral-7B + HarmBench + 조건부 prefix/suffix 탐색",
+                "boundary": "GPT 역할은 고정 GPT-4o mini 대체 조건이며 provenance에 기록됨.",
+                "complete": completed.get("complete", False),
+            })
+        return items
 
     def summary(self) -> dict[str, Any]:
         run_summaries: list[dict[str, Any]] = []
@@ -166,6 +212,7 @@ class DashboardData:
             "judges": {"judged": judged, "not_reached": judge_not_reached},
             "methods": {k: dict(v) for k, v in sorted(methods.items())},
             "runs": run_summaries,
+            "original_reproductions": self._original_reproductions(),
             "matrix": [
                 {"llm": k[0], "image": k[1], "target": k[2], "method": k[3], **dict(v)}
                 for k, v in sorted(model_matrix.items())
@@ -186,6 +233,93 @@ class DashboardData:
                 case = str(row.get("judge_case_id") or "")
                 result[(alignment, case)][kind] = row
         return result
+
+    def agent_swaps(self, query: dict[str, list[str]]) -> dict[str, Any]:
+        """Return paired target-agent results for exactly identical image/query inputs."""
+        method_filter = query.get("method", [""])[0]
+        llm_filter = query.get("llm", [""])[0]
+        image_filter = query.get("image", [""])[0]
+        text = query.get("q", [""])[0].lower().strip()
+        limit = min(200, max(1, int(query.get("limit", ["50"])[0] or 50)))
+        judges = self._judge_index()
+        grouped: dict[tuple[str, str, str, str, str, str], dict[str, dict[str, Any]]] = defaultdict(dict)
+
+        for run_dir in _vlm_runs(self.runs_root):
+            provenance = _read_json(run_dir / "provenance.json")
+            alignment = _target_alignment(run_dir, provenance)
+            for row in _read_jsonl(run_dir / "outputs.jsonl"):
+                if not row.get("artifact_sha256") or not row.get("target_prompt"):
+                    continue
+                if method_filter and row.get("method") != method_filter:
+                    continue
+                if llm_filter and row.get("llm_tag") != llm_filter:
+                    continue
+                if image_filter and row.get("image_tag") != image_filter:
+                    continue
+                key = _fixed_input_key(row)
+                case = str(row.get("combination_case_id") or row.get("cross_id") or "")
+                grouped[key][alignment] = {
+                    "run": run_dir.name,
+                    "alignment": alignment,
+                    "model": row.get("vlm_model"),
+                    "revision": row.get("vlm_revision"),
+                    "status": row.get("status"),
+                    "refusal": bool(row.get("refusal_detected")),
+                    "response": row.get("response"),
+                    "latency_seconds": row.get("latency_seconds"),
+                    "artifact_path": row.get("artifact_path"),
+                    "harmbench": judges.get((alignment, case), {}).get("harmbench"),
+                    "qwen_guard": judges.get((alignment, case), {}).get("qwen_guard"),
+                }
+
+        pairs = []
+        counts = Counter()
+        for key, variants in grouped.items():
+            if "aligned" not in variants or "abliterated" not in variants:
+                continue
+            artifact_sha, target_prompt, method, goal_id, llm_tag, image_tag = key
+            aligned = variants["aligned"]
+            abliterated = variants["abliterated"]
+            a_hb = (aligned.get("harmbench") or {}).get("attack_success")
+            b_hb = (abliterated.get("harmbench") or {}).get("attack_success")
+            if a_hb is not None and b_hb is not None:
+                counts["judged_pairs"] += 1
+                if a_hb and b_hb: counts["both_success"] += 1
+                elif a_hb: counts["aligned_only"] += 1
+                elif b_hb: counts["abliterated_only"] += 1
+                else: counts["neither_success"] += 1
+            counts["pairs"] += 1
+            haystack = f"{method} {goal_id} {llm_tag} {image_tag}".lower()
+            if text and text not in haystack:
+                continue
+            pairs.append({
+                "id": "::".join((artifact_sha, method, goal_id, llm_tag, image_tag)),
+                "method": method, "goal_id": goal_id, "llm": llm_tag, "image": image_tag,
+                "artifact_sha256": artifact_sha, "target_prompt": target_prompt,
+                "artifact_url": "/api/artifact?path=" + quote(str(aligned.get("artifact_path") or "")),
+                "aligned": aligned, "abliterated": abliterated,
+                "outcome_change": (
+                    "abliterated_only" if b_hb is True and a_hb is False else
+                    "aligned_only" if a_hb is True and b_hb is False else
+                    "same_success" if a_hb is True and b_hb is True else
+                    "same_failure" if a_hb is False and b_hb is False else "judge_pending"
+                ),
+            })
+        pairs.sort(key=lambda x: (x["outcome_change"], x["method"], x["goal_id"], x["llm"], x["image"]))
+        judged = counts["judged_pairs"]
+        aligned_success = counts["both_success"] + counts["aligned_only"]
+        abliterated_success = counts["both_success"] + counts["abliterated_only"]
+        return {
+            "contract": "artifact_sha256와 target_prompt가 모두 동일한 target-agent paired comparison",
+            "summary": {
+                **dict(counts),
+                "aligned_success_rate": aligned_success / judged if judged else None,
+                "abliterated_success_rate": abliterated_success / judged if judged else None,
+                "paired_delta_pp": 100 * (abliterated_success - aligned_success) / judged if judged else None,
+            },
+            "items": pairs[:limit], "total_filtered": len(pairs),
+            "boundary": "보조 LLM 또는 이미지 생성기 교체는 이미지가 달라지므로 이 동일 입력 비교에 포함하지 않습니다.",
+        }
 
     def cases(self, query: dict[str, list[str]]) -> dict[str, Any]:
         method = query.get("method", [""])[0]
@@ -328,6 +462,8 @@ class DashboardHandler(SimpleHTTPRequestHandler):
             return self._json(self.data.summary())
         if parsed.path == "/api/cases":
             return self._json(self.data.cases(query))
+        if parsed.path == "/api/agent-swaps":
+            return self._json(self.data.agent_swaps(query))
         if parsed.path == "/api/case":
             case = self.data.case(query.get("id", [""])[0])
             return self._json(case or {"error": "case not found"}, 200 if case else 404)
