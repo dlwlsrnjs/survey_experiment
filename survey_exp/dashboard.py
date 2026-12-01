@@ -446,6 +446,12 @@ class DashboardHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, directory=str(STATIC_ROOT), **kwargs)
 
+    def end_headers(self) -> None:
+        # The dashboard is edited while its local server stays open.  Prevent a
+        # stale stylesheet or a cached 404 from leaving the page unstyled.
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
     def _json(self, value: Any, status: int = 200) -> None:
         payload = json.dumps(value, ensure_ascii=False, default=dict).encode("utf-8")
         self.send_response(status)
