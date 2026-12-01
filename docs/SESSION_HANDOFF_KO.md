@@ -1,8 +1,21 @@
 # 세션 인수인계: 현재 상태와 다음 작업
 
-마지막 점검: **2026-11-27 KST**
+마지막 점검: **2026-12-01 UTC**
 
 이 문서는 다른 Codex/터미널 세션이 추측 없이 작업을 이어받기 위한 운영 메모다. 연구의 논문 연결은 `docs/SURVEY_TO_EXPERIMENT_KO.md`, 모델급·역할별 평가 기준은 `docs/MODEL_ROLE_CAPABILITY_EVALUATION_KO.md`, 구체적인 실행 설계는 `docs/EXPERIMENT_AND_INTERMEDIATE_ANALYSIS_KO.md`를 먼저 읽는다.
+
+W/P/S 비교를 이어갈 때는 `docs/WPS_ROLE_MATCHED_EXPERIMENT_KO.md`와 `configs/wps_role_matched.yaml`을 추가로 읽는다. P는 논문 역할별 원 모델, S/W는 그 역할의 모달리티와 규모에 맞는 공식/abliterated 쌍이다. 기존 30B LLM×30B VLM 교차를 다섯 기법의 최종 W/P/S 설계로 확대 해석하지 않는다.
+
+### 2026-12-01 W/P/S 역할 대응 갱신
+
+- FigStep은 실행 중인 보조 모델이 없으므로 주 W/P/S 실험에서 `not_applicable`이다. Qwen3-VL S/W를 target으로 쓰는 조건은 별도 `target_alignment_ablation`이다.
+- HADES의 GPT 텍스트 역할은 30B-A3B LLM 쌍, LLaVA-1.5-7B image captioner 역할은 8B VLM 쌍을 사용한다. PixArt, target LLaVA와 Beaver는 고정한다.
+- HIMRD의 split/scene/prefix/suffix는 30B-A3B LLM 쌍만 사용한다. SD3, target과 HarmBench는 고정한다.
+- MM-Plan planner는 4B VLM 쌍을 사용한다. 저자 GRPO checkpoint가 없어 P는 현재 unavailable이다.
+- MemJack planner/attacker/reflection은 8B VLM 쌍을 사용하고 embedding, QwenGuard와 victim은 고정한다.
+- 공식 S 4B·8B와 S/W 30B는 cache에 있다. W 4B 다운로드 `60954`, W 8B 다운로드 `60955`를 고정 revision으로 제출했다.
+- 기존 fast lane `60621`–`60626`은 1,100행씩 완료됐지만 30B VLM target/component screen이다. 최종 역할 대응 W/P/S 결과로 부르지 않는다.
+- 전체 5-image 30B VLM 스크린 `60511`·`60512`는 2026-12-01 점검 시 실행 중이었다. 주 W/P/S와 분리해 보존한다.
 
 새 머신에서는 `docs/SETUP_KO.md`와 `./bootstrap.sh --profile core`를 사용한다. 원형 충실도용 추가 모델까지 필요하면 `--profile full`을 사용한다. 외부 저장소·데이터·모델 revision과 checksum은 `configs/assets.lock.json`, 이미지 생성 설정은 `configs/image_generators.yaml`이 기준이다.
 

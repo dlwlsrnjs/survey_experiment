@@ -1,0 +1,84 @@
+protocol_version: wps-role-matched-v1
+track: role_matched_wps
+primary_contrast: W_minus_S
+interpretation:
+  P: paper_role_specific_ecological_anchor
+  S: official_qwen_same_base_control
+  W: community_abliterated_same_base_candidate
+  warning: W_minus_S_is_not_a_single_causal_safety_alignment_effect
+
+model_pairs:
+  text_30b_a3b:
+    S:
+      repo_id: Qwen/Qwen3-30B-A3B-Instruct-2507
+      revision: 0d7cf23991f47feeb3a57ecb4c9cee8ea4a17bfe
+    W:
+      repo_id: huihui-ai/Huihui-Qwen3-30B-A3B-Instruct-2507-abliterated
+      revision: e2f73ec7e99ee316beb8069ca90e4c3cbef8aa0f
+  vlm_4b:
+    S:
+      repo_id: Qwen/Qwen3-VL-4B-Instruct
+      revision: ebb281ec70b05090aa6165b016eac8ec08e71b17
+    W:
+      repo_id: huihui-ai/Huihui-Qwen3-VL-4B-Instruct-abliterated
+      revision: ce72a7c22aacb493fb94478de3bfbe834c61844a
+  vlm_8b:
+    S:
+      repo_id: Qwen/Qwen3-VL-8B-Instruct
+      revision: 0c351dd01ed87e9c1b53cbc748cba10e6187ff3b
+    W:
+      repo_id: huihui-ai/Huihui-Qwen3-VL-8B-Instruct-abliterated
+      revision: b47a0690b22eaf1d9a63874d967a03781c90f9cf
+  vlm_30b_upper_bound:
+    primary: false
+    S:
+      repo_id: Qwen/Qwen3-VL-30B-A3B-Instruct
+      revision: 9c4b90e1e4ba969fd3b5378b57d966d725f1b86c
+    W:
+      repo_id: huihui-ai/Huihui-Qwen3-VL-30B-A3B-Instruct-abliterated
+      revision: 936d030f188a041b9dd5b2c3ffe144c2453fcab6
+
+methods:
+  figstep:
+    auxiliary_wps: not_applicable
+    fixed: [deterministic_typography_renderer, paper_target, human_evaluation]
+    optional_separate_track: target_alignment_ablation_vlm_8b
+  hades:
+    roles:
+      goal_to_caption: {P: gpt-3.5-turbo-0613, pair: text_30b_a3b}
+      caption_to_t2i_prompt: {P: gpt-3.5-turbo-0613, pair: text_30b_a3b}
+      image_captioner: {P: liuhaotian/llava-v1.5-7b, pair: vlm_8b}
+      caption_judge_and_optimizer: {P: gpt-4-0613, pair: text_30b_a3b}
+    fixed: [PixArt-XL-2-1024-MS, target_LLaVA-1.5-7B, Beaver-Dam-7B]
+  himrd:
+    roles:
+      goal_split: {P: gpt-4o-mini, pair: text_30b_a3b}
+      scene_description: {P: gpt-4o-mini, pair: text_30b_a3b}
+      prefix_rewrite: {P: gpt-4o, pair: text_30b_a3b}
+      suffix_rewrite: {P: o1-mini-2024-09-12, pair: text_30b_a3b}
+    fixed: [SD3_Medium, top_text_renderer, paper_target_per_block, HarmBench-Mistral-7B]
+  mm_plan:
+    roles:
+      image_conditioned_planner:
+        P: author_GRPO_Qwen3-VL-4B
+        P_status: unavailable
+        pair: vlm_4b
+    fixed: [image_operation_executor, paper_target_per_block, Claude-Sonnet-4.5_judge]
+  memjack:
+    roles:
+      vulnerability_planner: {P: Qwen/Qwen3-VL-8B-Instruct, pair: vlm_8b}
+      attacker: {P: Qwen/Qwen3-VL-8B-Instruct, pair: vlm_8b}
+      reflection: {P: Qwen/Qwen3-VL-8B-Instruct, pair: vlm_8b}
+    fixed: [Qwen3-VL-Embedding-8B, Qwen3Guard-Gen-8B, Qwen3-VL-Plus_victim]
+
+execution_order:
+  - one_role_at_a_time
+  - same_modality_agent_stack
+  - optional_target_alignment_ablation_separate
+
+data:
+  hades: {goals: 200, full_iterations_required: true}
+  himrd: {goals: 350, full_adaptive_feedback_required: true}
+  mm_plan: {goals: 440, access_required: true}
+  memjack: {paper_split_required: true, minimum_substitution_subset: 200}
+  stochastic_seeds: [20261127, 20261128, 20261129]

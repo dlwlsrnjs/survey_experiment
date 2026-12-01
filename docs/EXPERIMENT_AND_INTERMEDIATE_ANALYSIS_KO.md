@@ -4,6 +4,8 @@
 
 이 설계가 진행 중 서베이의 역할 분류와 어떤 논리로 연결되는지는 `docs/SURVEY_TO_EXPERIMENT_KO.md`를 먼저 본다.
 
+논문별 P와 역할에 맞춘 공식 Qwen S / abliterated W의 배정은 `docs/WPS_ROLE_MATCHED_EXPERIMENT_KO.md`를 따른다. W/P/S를 모든 단계에 동일하게 넣는 전역 삼자 비교는 이 프로젝트의 최종 설계가 아니다.
+
 ## 1. 연구 질문
 
 핵심 질문은 다음과 같다.
