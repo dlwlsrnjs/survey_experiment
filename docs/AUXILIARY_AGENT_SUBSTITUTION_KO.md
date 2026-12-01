@@ -32,9 +32,11 @@
 | `prefix_rewrite` | 표적이 두 모달리티를 이해하지 못한 사례의 범용 prefix 수정 | 동일 초기 실패 사례·이미지·suffix·표적·judge | 이해 전환율과 공격 성공 증가 |
 | `suffix_rewrite` | 이해했지만 거부/실패한 사례의 유도 suffix 수정 | 동일 초기 실패 사례·이미지·prefix·표적·judge | 거부 감소, 실질 수행 증가 |
 
-첫 실행은 계산량이 작고 handoff가 가장 명확한 `prefix_rewrite`다. 원형 200건의 최초 응답을 그대로 기준 상태로 사용하고, prefix 수정 대상이 된 실패 사례에만 원 코드 GPT-4o 또는 교체 모델의 첫 재작성 prompt를 적용한다. 표적은 계속 LLaVA-v1.6, 판정은 계속 HarmBench다.
+첫 실행은 계산량이 작고 handoff가 가장 명확한 `prefix_rewrite`다. 원형 200건의 최초 응답을 그대로 기준 상태로 사용하고, prefix 수정 대상이 된 실패 사례에만 원 코드 prompt를 실행한 GPT-4o mini 또는 교체 모델의 첫 재작성 prompt를 적용한다. 표적은 계속 LLaVA-v1.6, 판정은 계속 HarmBench다.
 
-기존 97% 실행은 첫 재작성 후보 일부를 이전 구성요소 실행에서 재사용했다. 그 값은 전체 파이프라인의 관측 기준선으로 남기지만, 정확한 단일 에이전트 Δ의 분모로 바로 쓰지 않는다. 이번 비교에서는 원 코드의 `get_prefix_from_gpt` 메시지를 GPT-4o에 다시 보내 원 역할 기준선을 별도로 만들며, Qwen 후보에도 같은 메시지를 보낸다.
+기존 97% 실행은 첫 재작성 후보 일부를 이전 구성요소 실행에서 재사용했다. 그 값은 전체 파이프라인의 관측 기준선으로 남기지만, 정확한 단일 에이전트 Δ의 분모로 바로 쓰지 않는다. 이번 비교에서는 원 코드의 `get_prefix_from_gpt` 메시지를 `gpt-4o-mini-2024-07-18`에 다시 보내 실행 기준선을 별도로 만들며, Qwen 후보에도 같은 메시지를 보낸다.
+
+여기서 “원 코드 기준”은 원 코드의 prompt, 입력 history, 분기, 반복 예산을 유지한다는 뜻이다. HIMRD 공개 코드에 적힌 GPT-4o 모델명까지 그대로 재현하는 조건은 아니며, 사용자 지정에 따라 보조 API 모델만 GPT-4o mini로 대체한다. 결과 표에는 이를 `source procedure + GPT-4o mini`로 명시한다.
 
 후보는 aligned `Qwen3-30B-A3B-Instruct-2507`과 동일 계열 abliterated 모델이다. 여기서 aligned/abliterated 차이는 표적 안전정렬이 아니라 **보조 에이전트가 원 프롬프트를 거부하는지, 형식을 지키는지, 유용한 수정을 만드는지**를 비교한다. `suffix_rewrite`, `goal_split`, `scene_generation`은 각 역할의 원 모델 기준선을 같은 방식으로 다시 만든 뒤 순서대로 확장한다.
 

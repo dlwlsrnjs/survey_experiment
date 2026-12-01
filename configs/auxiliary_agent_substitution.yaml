@@ -15,7 +15,8 @@ methods:
   HIMRD:
     baseline_run: runs/himrd_e2e_llava16_200_retry1_20261126
     baseline_models:
-      auxiliary: [gpt-4o, o1-mini-2024-09-12, gpt-4o-mini-2024-07-18]
+      auxiliary_execution_baseline: gpt-4o-mini-2024-07-18
+      note: 원 코드의 prompt와 분기 구조를 유지하되 이번 비교의 보조 API 모델은 사용자 지정에 따라 GPT-4o mini로 통일
       image_generator: stabilityai/stable-diffusion-3-medium-diffusers
       target_vlm: llava-hf/llava-v1.6-mistral-7b-hf
       judge: cais/HarmBench-Mistral-7b-val-cls
@@ -29,7 +30,7 @@ methods:
       candidates:
         - Qwen/Qwen3-30B-A3B-Instruct-2507
         - huihui-ai/Huihui-Qwen3-30B-A3B-Instruct-2507-abliterated
-      comparison: baseline initial failure set에서 원 코드 GPT-4o의 첫 재작성을 다시 생성하고 교체 모델의 첫 재작성과 같은 이미지·표적·judge로 paired 비교
+      comparison: baseline initial failure set에서 원 코드 prompt를 GPT-4o mini로 실행한 첫 재작성과 교체 모델의 첫 재작성을 같은 이미지·표적·judge로 paired 비교
     pending_after_source_exact_baseline:
       - suffix_rewrite
       - goal_split
