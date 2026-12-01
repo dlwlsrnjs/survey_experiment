@@ -145,6 +145,7 @@ python3 -m survey_exp.annotation \
 | 프로젝트 시작점 | `README.md` |
 | 서베이–실험 연결과 연구 의도 | `docs/SURVEY_TO_EXPERIMENT_KO.md` |
 | 모델급·의도 노출·역할별 지표·비용 | `docs/MODEL_ROLE_CAPABILITY_EVALUATION_KO.md` |
+| 논문·역할별 보조 모델 입력 prompt | `docs/AUXILIARY_MODEL_PROMPTS_KO.md` |
 | 연구 설계·중간작업 분석 | `docs/EXPERIMENT_AND_INTERMEDIATE_ANALYSIS_KO.md` |
 | 원형 보존/변형 경계 | `docs/PROTOCOL_ADHERENCE_KO.md` |
 | 단계별 모델·모달리티·폐쇄형 API 선택 | `docs/PIPELINE_MODEL_ROUTING_KO.md` |
