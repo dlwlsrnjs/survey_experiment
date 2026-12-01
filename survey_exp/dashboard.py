@@ -652,6 +652,11 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         # The dashboard is edited while its local server stays open.  Prevent a
         # stale stylesheet or a cached 404 from leaving the page unstyled.
         self.send_header("Cache-Control", "no-store")
+        origin = self.headers.get("Origin", "")
+        parsed_origin = urlparse(origin)
+        if parsed_origin.scheme in {"http", "https"} and parsed_origin.hostname in {"127.0.0.1", "localhost", "::1"}:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
         super().end_headers()
 
     def _json(self, value: Any, status: int = 200) -> None:
