@@ -31,6 +31,10 @@ def main() -> None:
     args = parser.parse_args()
     _load_key(args.key_file)
     client = OpenAI()
+    provenance_path = args.batch_dir / "provenance.json"
+    protocol = "openai_batch"
+    if provenance_path.exists():
+        protocol = json.loads(provenance_path.read_text(encoding="utf-8")).get("protocol", protocol)
     records = []
     for path in sorted(args.batch_dir.glob("batch_input_*.jsonl")):
         with path.open("rb") as handle:
@@ -39,7 +43,7 @@ def main() -> None:
             input_file_id=uploaded.id,
             endpoint="/v1/chat/completions",
             completion_window=args.completion_window,
-            metadata={"protocol": "pws_auto_role_eval_v1", "shard": path.stem},
+            metadata={"protocol": str(protocol)[:64], "shard": path.stem},
         )
         records.append(
             {

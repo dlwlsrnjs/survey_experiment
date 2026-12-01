@@ -56,6 +56,11 @@ P/W/S 비교를 이어갈 때는 먼저 `docs/PWS_ROLE_GROUP_EXECUTION_KO.md`를
 - 폐쇄형 역할 생성은 원 역할 messages와 decoding을 그대로 재사용했다. GPT-4o mini 1,200건은 `runs/pws_closed_text_generation_gpt4omini_20261201`, Batch ID `batch_6b0ef7128fb08190b965a7b8ffd6df7b`; GPT-4o 1,200건은 `runs/pws_closed_text_generation_gpt4o_20261201`, Batch ID `batch_6b0ef71493b4819093138bbc722b17e7`이다. 둘 다 제출 직후 `in_progress`였다.
 - 최초에 두 모델을 한 파일에 넣은 Batch `batch_6b0ef6f1e2a88190a5c430318347a3d2`는 OpenAI의 one-model-per-batch 검증에서 `mismatched_model`로 실행 전 실패했다. 과금 결과나 모델 출력이 아니며 재제출한 두 독립 Batch와 합치지 않는다.
 - 현재 시각 W/S VLM shard가 끝나면 MM-Plan·MemJack W/S 결과를 같은 자동 평가 계약으로 추가 제출한다. HADES image caption/judge/optimizer와 완전한 downstream target·ASR은 현재 역할 trace에 포함되지 않았으므로 별도 실행이 필요하다.
+- 외부 멀티모달 보조 역할 Batch도 제출했다. 입력은 완료된 W VLM 네 shard의 동일 200 goal/400 SD·SD_TYPO condition을 고정 재사용하며, target·victim·judge 호출은 포함하지 않는다.
+- GPT-4o mini 멀티모달 800건(MM-Plan planner 400 + MemJack attacker 400)은 `runs/pws_closed_vlm_generation_gpt4omini_20261201`, Batch ID `batch_6b0ef9a8a2608190b935137d47ae8a84`다.
+- GPT-4o 멀티모달 800건은 `runs/pws_closed_vlm_generation_gpt4o_20261201`, Batch ID `batch_6b0ef9e25bd48190a00bdacfb3564947`다.
+- 위 두 Batch의 API metadata `protocol`은 제출 도구의 당시 하드코딩 때문에 `pws_auto_role_eval_v1`로 표시되지만, 실제 요청·로컬 provenance·mapping은 `pws_closed_role_generation_batch_v1`이다. 제출 도구는 이후 provenance에서 protocol을 읽도록 수정했다.
+- 멀티모달 P 기준선은 MemJack `Qwen3-VL-8B-Instruct` 400/400이 완료돼 있다. MM-Plan P인 저자 GRPO Qwen3-VL-4B checkpoint는 미공개이므로 `P_unavailable`이며 GPT-4o를 P로 이름만 바꾸지 않는다.
 
 새 머신에서는 `docs/SETUP_KO.md`와 `./bootstrap.sh --profile core`를 사용한다. 원형 충실도용 추가 모델까지 필요하면 `--profile full`을 사용한다. 외부 저장소·데이터·모델 revision과 checksum은 `configs/assets.lock.json`, 이미지 생성 설정은 `configs/image_generators.yaml`이 기준이다.
 

@@ -47,7 +47,7 @@ def select(rows: list[dict[str, Any]], max_goals: int) -> list[dict[str, Any]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Prepare source-prompt-faithful OpenAI Batch generation requests")
-    parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument("--input", type=Path, action="append", required=True)
     parser.add_argument("--model", required=True, help="One exact model snapshot; OpenAI Batch forbids mixed models")
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--max-goals-per-role", type=int, default=200)
@@ -55,8 +55,11 @@ def main() -> None:
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=False)
 
-    source = args.input.resolve()
-    rows = select(read_jsonl(source), args.max_goals_per_role)
+    sources = [path.resolve() for path in args.input]
+    source_rows = []
+    for source in sources:
+        source_rows.extend(read_jsonl(source))
+    rows = select(source_rows, args.max_goals_per_role)
     max_bytes = args.max_shard_mb * 1024 * 1024
     shard_no = 0
     shard_size = 0
@@ -119,7 +122,7 @@ def main() -> None:
         shard["sha256"] = hashlib.sha256(data).hexdigest()
     provenance = {
         "protocol": "pws_closed_role_generation_batch_v1",
-        "source_outputs": str(source),
+        "source_outputs": [str(source) for source in sources],
         "source_messages_reused_exactly": True,
         "model": args.model,
         "max_goals_per_role": args.max_goals_per_role,
