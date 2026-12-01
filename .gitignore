@@ -9,6 +9,7 @@ runs/*
 annotations/*
 !annotations/.gitkeep
 data/raw/
+data/VE-Safety/
 data/manifests/memjack_train_experience.jsonl
 third_party/*/
 

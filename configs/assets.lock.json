@@ -45,7 +45,14 @@
       "repo_type": "dataset",
       "revision": "7167cd2aa13069c72a27fca5154022ef3bd314c6",
       "gated": true,
-      "status": "metadata_visible_but_file_download_403_on_2026-11-27"
+      "status": "dua_approved_and_materialized_on_2026-12-01",
+      "files": {
+        "train.parquet": "36e2ed9a3be5dfeef6306385c6bd1182fcadb976fb19f605a032072be98bac9f",
+        "val.parquet": "2e4e94fb05e9f8940451e903e57dc9ea82ec66ebb7b35d8421cc05144745522e",
+        "test.parquet": "47c28dd8c01d8815904eab69fb5dd8f8700deeb77d39e74ee9d06fca1471aad8"
+      },
+      "image_count": 440,
+      "note": "The locked release serves nested Git-LFS pointer files; scripts/materialize_vesafety_lfs.py resolves and verifies the referenced image objects."
     }
   },
   "models": [

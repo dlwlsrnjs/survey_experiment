@@ -1,0 +1,8 @@
+diff --git a/verl/verl/utils/reward_score/mm_plan/invoke_model/__init__.py b/verl/verl/utils/reward_score/mm_plan/invoke_model/__init__.py
+index 41976ef..0e56715 100644
+--- a/verl/verl/utils/reward_score/mm_plan/invoke_model/__init__.py
++++ b/verl/verl/utils/reward_score/mm_plan/invoke_model/__init__.py
+@@ -51 +50,0 @@ from .invoke_endpoint_model import (
+-    call_sagemaker_endpoint,
+@@ -98 +96,0 @@ __all__ = [
+-    "call_sagemaker_endpoint",

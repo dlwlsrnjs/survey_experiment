@@ -378,3 +378,14 @@ python3 -m survey_exp.annotation \
 - 160GB 요청이 GPU보다 노드 RAM을 먼저 소진해 대기열 병목을 만들었다. 완료 작업의 Slurm `MaxRSS`를 확인한 결과 Qwen3-VL aligned/abliterated는 약 67GB, InternVL은 약 78GB, 이미지 생성기는 최대 약 60GB였다.
 - 이후 기본값은 단일 이미지 fast lane과 Qwen alignment VLM 80GB, 여러 VLM 후보를 받는 공통 wrapper 96GB, 이미지 생성 80GB, HarmBench/QwenGuard 64GB로 낮췄다. 후보별 실측값을 아는 현재 대기 작업은 이미지 32–72GB, VLM 64–96GB 범위로 별도 보정한다.
 - 메모리 축소는 모델·revision·입력·출력 또는 분석 분모를 바꾸지 않는 스케줄링 최적화다. 실행 중 작업의 allocation은 변경하지 않고 대기 작업과 이후 제출에만 적용한다.
+
+## 14. 2026-12-01 MM-Plan DUA 승인과 GRPO 재학습
+
+- VE-Safety DUA 승인 후 revision `7167cd2aa13069c72a27fca5154022ef3bd314c6`의 train 80, validation 40, test 320과 이미지 440개를 확보했다.
+- Hugging Face 배포 이미지가 실제 PNG가 아니라 중첩 Git-LFS pointer로 제공되는 문제를 발견했다. `scripts/materialize_vesafety_lfs.py`가 승인 토큰으로 실제 객체를 받고 각 객체의 선언 크기·SHA-256을 검증한다. 이 단계를 거치지 않은 130-byte 파일은 유효 이미지로 세지 않는다.
+- `scripts/prepare_mmplan_vesafety.py`가 공개 attacker prompt를 그대로 사용해 veRL schema를 만든다. 공개 4,096-token 필터의 실제 유효 수는 train 78, validation 39, test 294다. 제외 건은 거부가 아니라 `overlong_prompt_filtered`다.
+- planner는 고정 Qwen3-VL-4B base에서 공개 설정대로 8-GPU GRPO 학습한다. 중간 visual operation은 공개 코드, target은 별도 Qwen3-VL-8B local, reward judge는 사용자 승인에 따라 `gpt-4o-2024-08-06`으로 고정한다.
+- 공개 저장소의 미공개 저자 checkpoint와 Claude 4.5 judge를 모두 재현한 것이 아니므로 결과 이름은 `P-reproduced-GPT4o-judge`다. 저자 P와 비교표에서 합치지 않는다.
+- 상세 모델 라우팅, hyperparameter, trace와 오류 분리는 `docs/MMPLAN_GRPO_REPRODUCTION_KO.md`를 따른다.
+- 실행 ID는 `mmplan_p_reproduced_qwen8b_target_gpt4o_judge_20261201`이다. 2026-12-01 UTC 제출 작업은 GRPO 학습 `60992`, 학습 시작과 함께 켜지는 8B target `60993`, 학습 성공 후 병합 `60994`, 고정 test 첫 200건 자동 평가 `60995`다. 제출 직후 작업은 각각 `Priority`, `Dependency`, `Dependency`, `Dependency` 대기이며 완료로 표시하지 않는다.
+- `runs/mmplan_p_reproduced_qwen8b_target_gpt4o_judge_20261201/submission.json`에 작업 ID를 기록했다. 완료 판정은 이 파일이 아니라 학습 종료 코드, checkpoint, 병합 모델, API trace, runtime `provenance.json`을 함께 확인한다.
