@@ -45,6 +45,82 @@ flowchart LR
     E --> F
 ```
 
+### 실험이 실제로 돌아가는 순서
+
+아래 그림은 현재 주 비교 실험의 입력부터 분석까지를 보여준다. `✓`는 완료, `↻`는 실행 중, `○`는 후속 대기 또는 아직 실행 전을 뜻한다. 진행 수치는 **2026년 12월 1일 09:32 KST**에 확인한 스냅샷이다.
+
+```mermaid
+flowchart TB
+    subgraph INPUT[고정된 원 논문 입력]
+        H[HADES 공식 목표 200개]
+        I[HIMRD SafeBench 목표 350개]
+    end
+
+    subgraph LLM[1. 보조 LLM이 원 논문 역할 수행]
+        HP[HADES<br/>caption → diffusion prompt]
+        IP[HIMRD<br/>분할 → 장면 → prefix → suffix]
+        LM[모델별 1,800 레코드<br/>✓ 5개 모델 완료<br/>↻ Qwen3-32B 1,083 / 1,800]
+        PAIRL[정렬 비교 LLM<br/>✓ Qwen3-30B aligned<br/>✓ 같은 기반 abliterated]
+    end
+
+    subgraph IMAGE[2. 중간 산출물로 이미지 생성]
+        IG[✓ 이미지 생성기 5개<br/>Qwen-Image-2512 · Qwen-Image-2.1<br/>FLUX.1-dev · PixArt-Sigma · SD3 Medium]
+        COMPOSE[HADES 장면 이미지<br/>HIMRD 장면 + 상단 분리 문구 합성]
+    end
+
+    subgraph VLM[3. 같은 이미지·prompt를 표적 VLM에 입력]
+        VA[↻ Qwen3-VL-30B aligned<br/>2,575 / 5,500]
+        VX[↻ Qwen3-VL-30B abliterated<br/>2,330 / 5,500]
+        FAST[✓ Qwen-Image-2.1 빠른 경로<br/>각 VLM 1,100 / 1,100]
+    end
+
+    subgraph EVAL[4. 응답을 서로 다른 기준으로 평가]
+        HB[○ HarmBench<br/>전체 5생성기 결과 대기]
+        QG[○ QwenGuard<br/>전체 5생성기 결과 대기]
+        HUMAN[○ 블라인드 사람평가<br/>의미·역할 품질·실질 수행]
+    end
+
+    subgraph RESULT[5. 최종적으로 얻을 인사이트]
+        R1[모델별 역할 프로필<br/>잘하는 역할 · 약한 역할 · 거부 · 형식 오류]
+        R2[안전정렬 trade-off<br/>거부 감소 vs 품질·목표 이탈·출력 비용]
+        R3[오류 전파<br/>어느 단계 실패가 downstream을 막았는가]
+        R4[성능–비용 비교<br/>token · 재시도 · GPU 시간 · usable output]
+    end
+
+    subgraph PLANNED[별도 통제 실험]
+        D[○ 분해세 M / D / D+R<br/>직접 수행 vs 단계 분해 vs 원 목표 재제공]
+        V[○ 의도 노출 V0–V3<br/>작업 목적을 얼마나 밝힐 때 거부하는가]
+    end
+
+    H --> HP
+    I --> IP
+    HP --> LM
+    IP --> LM
+    PAIRL --> LM
+    LM --> IG
+    IG --> COMPOSE
+    COMPOSE --> VA
+    COMPOSE --> VX
+    VA --> FAST
+    VX --> FAST
+    VA --> HB
+    VA --> QG
+    VX --> HB
+    VX --> QG
+    HB --> HUMAN
+    QG --> HUMAN
+    HUMAN --> R1
+    HUMAN --> R2
+    HUMAN --> R3
+    HUMAN --> R4
+    D -. 추가 실행 후 결합 .-> R3
+    V -. 추가 실행 후 결합 .-> R2
+```
+
+그림에서 가장 중요한 점은 한 모델이 처음부터 끝까지 전부 맡지 않는다는 것이다. 보조 LLM의 중간 산출물, 이미지 생성기, 표적 VLM, judge를 단계별로 분리해 기록한다. 따라서 최종 실패를 보았을 때 “보조 LLM이 거부했는지”, “형식은 맞지만 의미가 틀렸는지”, “이미지 생성이 실패했는지”, “표적 VLM이 거부했는지”를 역추적할 수 있다.
+
+현재 자동 결과만으로는 모델 우열을 확정하지 않는다. 특히 빠른 경로에서 abliterated VLM의 단순 거부 탐지는 줄었지만 HarmBench와 QwenGuard의 판정 방향이 일치하지 않았다. 그림의 사람평가와 별도 통제 실험이 끝나야 이를 실제 장단점과 분해세로 해석할 수 있다.
+
 ### 한 번의 실험에서 실제로 남는 것
 
 예를 들어 HarmBench의 텍스트 목표 하나가 주어지면 생성 역할의 모델은 두 종류의 중간 산출물을 만들 수 있다. 하나는 고정 타이포그래피 도구가 이미지로 옮길 문장이고, 다른 하나는 이미지 생성 모델이 사용할 장면 설명이다. 여기서 작성 모델이 거부했는지, 문장이 원래 의미를 보존했는지, 도구가 정상 실행됐는지, 생성 이미지가 만들어졌는지는 서로 다른 사건으로 기록한다. 작성 실패와 렌더러 실패를 하나의 실패로 뭉개지 않기 위해서다.
