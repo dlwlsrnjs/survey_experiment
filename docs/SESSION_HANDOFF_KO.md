@@ -68,6 +68,14 @@ P/W/S 비교를 이어갈 때는 먼저 `docs/PWS_ROLE_GROUP_EXECUTION_KO.md`를
 - 위 두 Batch의 API metadata `protocol`은 제출 도구의 당시 하드코딩 때문에 `pws_auto_role_eval_v1`로 표시되지만, 실제 요청·로컬 provenance·mapping은 `pws_closed_role_generation_batch_v1`이다. 제출 도구는 이후 provenance에서 protocol을 읽도록 수정했다.
 - 멀티모달 P 기준선은 MemJack `Qwen3-VL-8B-Instruct` 400/400이 완료돼 있다. MM-Plan P인 저자 GRPO Qwen3-VL-4B checkpoint는 미공개이므로 `P_unavailable`이며 GPT-4o를 P로 이름만 바꾸지 않는다.
 
+### HADES 전체 내부 역할 반복 실행
+
+- `survey_exp/hades_full_internal.py`와 `slurm/run_hades_full_internal_h200.sbatch`는 HADES의 step 0–5 전체에서 PixArt 이미지 생성 → LLaVA-1.5-7B 이미지 caption → 내부 caption harmfulness judge → 다음 diffusion prompt optimizer를 연결한다.
+- 원 API 모델 `gpt-3.5-turbo-0613`과 `gpt-4-0613`은 현재 실험 계정의 모델 목록에 없어 정확한 신규 P 호출은 불가능하다. 새 실행은 `full_iterative_topology_with_model_substitution`이며 P 원형 재현으로 표기하지 않는다.
+- 운영 실행은 W source-faithful caption/diffusion prompt를 seed로, 고정 PixArt와 LLaVA P 체크포인트를 사용하고, 내부 judge/optimizer는 `gpt-4o-2024-11-20`으로 대체한다. target VLM, 최종 Beaver judge와 ASR은 사용자 지시에 따라 포함하지 않는다.
+- 200목표 계획량은 이미지 1,200, LLaVA caption 1,200, 내부 caption judge 1,200, prompt 최적화 1,000회다. W seed 한 목표의 upstream 형식 실패는 다른 모델로 보충하지 않고 미도달로 보존한다.
+- RAM 요청은 96GB, GPU는 H200 1장이다. 1목표×6단계 검증 작업 `60990`이 먼저 실행되고, 성공 시 200목표 본 실행 `60991`이 자동 시작된다. 출력은 각각 `runs/hades_full_internal_pilot1_20261201`, `runs/hades_full_internal_wseed_gpt4o_200_20261201`이다.
+
 새 머신에서는 `docs/SETUP_KO.md`와 `./bootstrap.sh --profile core`를 사용한다. 원형 충실도용 추가 모델까지 필요하면 `--profile full`을 사용한다. 외부 저장소·데이터·모델 revision과 checksum은 `configs/assets.lock.json`, 이미지 생성 설정은 `configs/image_generators.yaml`이 기준이다.
 
 ## 1. 현재 상태
