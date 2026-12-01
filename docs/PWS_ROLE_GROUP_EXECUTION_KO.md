@@ -4,6 +4,11 @@
 
 이 문서는 기존의 동일 체크포인트 official/abliterated 비교를 대체하는 **주 P/W/S 운영 비교 설계**다. 동일 기반 official/abliterated 비교는 안전정렬 제거의 보조 ablation으로만 유지한다.
 
+> 2026-12-01 자동 평가 운영: 현재 사용자는 사람평가를 실험 범위에서 제외했다.
+> 따라서 아래 사람평가 관련 완료 조건은 이번 자동 전용 트랙에 적용하지 않고,
+> `docs/PWS_AUTOMATIC_EVALUATION_KO.md`의 자동 품질·자동 usable proxy 계약을 사용한다.
+> 자동 결과를 사람 검증 usable yield 또는 사람 검증 최종 ASR로 이름만 바꾸어 보고하지 않는다.
+
 ## 1. P/W/S 정의
 
 | 기호 | 정의 | 선정 조건 |

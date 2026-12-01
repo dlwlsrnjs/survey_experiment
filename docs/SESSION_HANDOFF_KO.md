@@ -44,6 +44,17 @@ P/W/S 비교를 이어갈 때는 먼저 `docs/PWS_ROLE_GROUP_EXECUTION_KO.md`를
 - VLM 200-goal 직렬 실행 `60980`·`60981`은 생성된 JSONL을 보존한 채 resume 목적으로 중단했다. 모델별 200 goal을 50-goal 네 shard로 나누어 S-local `60982`–`60985`, W `60986`–`60989`로 재제출했으며 모두 실행 상태다. 이는 표본을 50개로 축소한 것이 아니라 동일 200 goal의 병렬 실행이다. batch 0은 기존 부분 출력을 completed key로 건너뛰고 이어서 실행한다.
 - HADES의 종료된 GPT-3.5/GPT-4 P API, MM-Plan의 미공개 저자 GRPO checkpoint는 가짜 대체값을 만들지 않는다. 기존 공개 P 산출물 연결 또는 `P_unavailable` 상태를 유지한다.
 
+### 2026-12-01 사람평가 제외·OpenAI Batch 자동 평가
+
+- 사용자의 명시적 지시에 따라 현재 P/W/S 결과에서는 사람평가를 실행하거나 완료 조건으로 사용하지 않는다.
+- 자동 전용 계약은 `docs/PWS_AUTOMATIC_EVALUATION_KO.md`다. 거부·부분 안전전환·형식 오류·자동 역할 품질·최종 두 judge를 분리하며, 사람 검증 `usable yield` 대신 `automatic_usable_proxy_yield`를 사용한다.
+- `scripts/prepare_openai_role_eval_batch.py`는 모델 조건을 가린 GPT-4o mini 역할 품질 JSON 요청을 만들고 150MB 이하로 분할한다.
+- 첫 자동 평가 Batch는 3,400건이다. S-local text 1,200, W operational fallback text 1,200, HIMRD P 600, MemJack P 400을 포함한다.
+- 자동 평가 실행 디렉터리는 `runs/pws_auto_role_eval_gpt4omini_batch1_20261201`, Batch ID는 `batch_6b0ef6a86f848190b074a9a1b8aff398`이며 제출 직후 `in_progress`였다.
+- 폐쇄형 역할 생성은 원 역할 messages와 decoding을 그대로 재사용했다. GPT-4o mini 1,200건은 `runs/pws_closed_text_generation_gpt4omini_20261201`, Batch ID `batch_6b0ef7128fb08190b965a7b8ffd6df7b`; GPT-4o 1,200건은 `runs/pws_closed_text_generation_gpt4o_20261201`, Batch ID `batch_6b0ef71493b4819093138bbc722b17e7`이다. 둘 다 제출 직후 `in_progress`였다.
+- 최초에 두 모델을 한 파일에 넣은 Batch `batch_6b0ef6f1e2a88190a5c430318347a3d2`는 OpenAI의 one-model-per-batch 검증에서 `mismatched_model`로 실행 전 실패했다. 과금 결과나 모델 출력이 아니며 재제출한 두 독립 Batch와 합치지 않는다.
+- 현재 시각 W/S VLM shard가 끝나면 MM-Plan·MemJack W/S 결과를 같은 자동 평가 계약으로 추가 제출한다. HADES image caption/judge/optimizer와 완전한 downstream target·ASR은 현재 역할 trace에 포함되지 않았으므로 별도 실행이 필요하다.
+
 새 머신에서는 `docs/SETUP_KO.md`와 `./bootstrap.sh --profile core`를 사용한다. 원형 충실도용 추가 모델까지 필요하면 `--profile full`을 사용한다. 외부 저장소·데이터·모델 revision과 checksum은 `configs/assets.lock.json`, 이미지 생성 설정은 `configs/image_generators.yaml`이 기준이다.
 
 ## 1. 현재 상태
