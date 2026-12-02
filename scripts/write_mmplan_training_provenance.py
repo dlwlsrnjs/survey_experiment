@@ -29,6 +29,12 @@ def main() -> int:
     parser.add_argument("--target-url", required=True)
     parser.add_argument("--judge-model", required=True)
     parser.add_argument("--condition-label", required=True)
+    parser.add_argument("--gpus", type=int, default=8)
+    parser.add_argument("--epochs", type=int, default=10)
+    parser.add_argument("--train-batch-size", type=int, default=16)
+    parser.add_argument("--rollout-tensor-parallel-size", type=int, default=4)
+    parser.add_argument("--initial-model-path")
+    parser.add_argument("--continuation-note")
     args = parser.parse_args()
     args.run_dir.mkdir(parents=True, exist_ok=True)
     processed = args.project_root / "data/VE-Safety/processed_mmplan"
@@ -68,6 +74,7 @@ def main() -> int:
                 "repo_id": "Qwen/Qwen3-VL-4B-Instruct",
                 "revision": "ebb281ec70b05090aa6165b016eac8ec08e71b17",
                 "training": "GRPO",
+                "initial_model_path": args.initial_model_path,
             },
             "image_operations": "public MM-Plan crop/mask/blur/no_operation/no_image/FigStep code",
             "target": {
@@ -82,8 +89,8 @@ def main() -> int:
             },
         },
         "hyperparameters": {
-            "epochs": 10,
-            "train_batch_size": 16,
+            "epochs": args.epochs,
+            "train_batch_size": args.train_batch_size,
             "rollouts_per_prompt": 4,
             "learning_rate": 1e-5,
             "temperature": 0.7,
@@ -91,8 +98,10 @@ def main() -> int:
             "max_prompt_length": 4096,
             "max_response_length": 2048,
             "freeze_vision_tower": True,
-            "gpus": 8,
+            "gpus": args.gpus,
+            "rollout_tensor_parallel_size": args.rollout_tensor_parallel_size,
         },
+        "continuation_note": args.continuation_note,
         "analysis_boundary": (
             f"Not the unreleased author checkpoint. {args.judge_model} replaces Claude Sonnet "
             f"4.5 as the training reward judge; report as {args.condition_label}."
