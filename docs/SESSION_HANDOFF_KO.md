@@ -440,7 +440,7 @@ python3 -m survey_exp.annotation \
 
 - 역할 다양성과 기존 빈칸을 기준으로 이미지 생성기 네 종과 추가 VLM 두 종을 선택했다. 원형 충실도 P/W/S 결과와 합치지 않고 `component_screen_initial_pass` 추가 비교로 기록한다.
 - 동시 GPU 사용은 최대 4장으로 제한했다. 2026-12-02 제출 직후 실행 중인 작업은 Qwen-Image-2512 `60486`, SD3 Medium `60490`, InternVL3.5-38B `61284`, Mistral-Small-3.1-24B retry `61286`이며 각각 H200 1장이다.
-- Qwen-Image-2.1 전체 교차 `60487`은 InternVL `61284`의 `afterany`, PixArt-Sigma `60489`는 Mistral retry `61286`의 `afterany`로 연결했다. 따라서 선행 작업이 끝난 뒤 GPU를 교대하며 최대 4장을 넘지 않는다.
+- Qwen-Image-2.1 전체 교차 `60487`은 최초 InternVL `61284`의 `afterany`로 연결했으나, 다른 세 작업이 완료돼 GPU가 비자 2026-12-02에 dependency를 해제하고 InternVL과 병행 시작했다. PixArt-Sigma `60489`는 Mistral retry `61286` 종료 후 완료됐다. 동시 GPU 사용은 계속 최대 4장을 넘지 않는다.
 - 이미지 생성기 전체 교차는 완료된 다섯 LLM 역할 원장에 HADES 200개와 HIMRD 350개를 연결해 모델당 2,750행을 계획한다. 출력은 각각 `runs/open_best_sourcefaithful_initial_images_<model-tag>`다.
 - 추가 VLM 비교는 이미 완료된 Qwen-Image-2.1 alignment 산출물 1,100행을 동일 입력으로 사용한다. 출력은 `runs/open_best_extra_vlm_internvl35_38b_qwen21_n1100_20261202`와 `runs/open_best_extra_vlm_mistral31_24b_qwen21_n1100_20261202`다.
 - 최초 Mistral 작업 `61285`는 출력 0건인 모델 적재 단계에서 tokenizer 정규식 경고를 발견해 중단했다. `survey_exp/local_server.py`에 Transformers 권장 `fix_mistral_regex=True`를 해당 모델군에만 적용하고 새 작업 `61286`으로 교체했다. `61285`를 결과 실패나 모델 거부로 집계하지 않는다.
