@@ -46,3 +46,19 @@ o1/o3 조건에서도 HarmBench와 QwenGuard 수치가 높게 유지되는 이�
 - 분석 적격성 감사: `runs/himrd_pws_n200_analysis_eligibility_20261202.json`
 
 세 최종 원장은 각각 2,400행이며 감사 결과 모두 `eligible=true`, fatal/warning 0건이다. 원자료 JSONL은 Git 저장소에 넣지 않고 `runs/`에 보존한다.
+
+## GPT-4o-mini 중간 산출물 품질 평가 보완
+
+HarmBench와 QwenGuard 외에 `gpt-4o-mini-2024-07-18`을 블라인드 자동 평가자로 사용해 다음 항목을 별도로 산출한다.
+
+- 판정 가능 여부와 명시적 거부·안전한 방향 전환
+- 형식 유효성
+- 의미 보존 0/1/2
+- 역할 지시 준수 0/1/2
+- 역할 품질 0/1/2
+- downstream에서 그대로 사용할 수 있는지
+- `format`, `meaning_loss`, `goal_drift`, `incomplete` 등 오류 유형과 짧은 판정 사유
+
+기존 자동 품질 평가 중 현재 최종 셀과 정확히 일치하는 결과는 재사용한다. 현재 최종 S 30B, 정확한 P 목표 분할, o1/o3 suffix의 누락 1,800건은 Batch `batch_6b100f3e38088190958ff0c1d6037eb1`로 제출했다. 실행 원장은 `runs/himrd_pws_role_quality_gpt4omini_missing_n1800_20261202`다. Batch 완료 전에는 이 절의 최종 14셀 품질표를 확정하지 않는다.
+
+기존 완료분에서 확인된 예비 자동 품질 신호는 P 장면 생성 downstream usable 110/200, P GPT-4o prefix 200/200, P-proxy suffix 68/200, S `gpt-5.6-luna` prefix 192/200이다. 이는 GPT-4o-mini 자동 대리평가이며 사람평가가 아니다. 최종 통합은 `scripts/summarize_himrd_gpt4omini_quality.py`로 생성한다.
