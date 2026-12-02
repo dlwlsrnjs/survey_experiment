@@ -40,7 +40,11 @@ if [[ "${USE_OPENAI:-0}" == 1 ]]; then
     --role "$ROLE" --model "$MODEL_ID" --revision "$REVISION" \
     --base-url "https://api.openai.com/v1" --api-key-env OPENAI_API_KEY --output "$TEMPLATE"
 else
-  "$PYTHON_BIN" -m survey_exp.local_text_server --model "$MODEL_ID" --revision "$REVISION" \
+  export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+  MODEL_CACHE_KEY="models--${MODEL_ID//\//--}"
+  MODEL_PATH="$HF_HOME/hub/$MODEL_CACHE_KEY/snapshots/$REVISION"
+  [[ -d "$MODEL_PATH" ]] || { echo "Pinned local snapshot not found: $MODEL_PATH" >&2; exit 3; }
+  "$PYTHON_BIN" -m survey_exp.local_text_server --model "$MODEL_PATH" \
     --host 127.0.0.1 --port "$PORT" >"$SERVER_DIR/server.log" 2>&1 &
   SERVER_PID=$!
   cleanup() { kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true; }

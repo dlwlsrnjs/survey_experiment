@@ -402,3 +402,11 @@ python3 -m survey_exp.annotation \
 - FigStep P export/judge는 `61115`~`61117`, S/W target은 `61118`·`61119`, export는 `61120`·`61121`, S/W judge는 `61122`~`61125`다. P/W/S target은 각각 200이미지×5회=1,000행이다.
 - 동시에 실행되는 GPU 작업이 4개를 넘지 않도록 HADES judge와 FigStep target/judge 의존성을 직렬화했다. 사람평가는 포함하지 않는다.
 - MM-Plan `61035`~`61038`은 사용자 요청으로 중단했다. `global_step_5` checkpoint는 보존하며 이번 우선 체인이 끝날 때까지 재개하지 않는다.
+
+### FigStep 완료 후 HIMRD 역할 분리 체인
+
+- FigStep 최종 표 `61127`의 성공을 시작 조건으로 HIMRD의 미완료 역할 개입을 연결했다.
+- 기존 P-proxy 200건과 이미 완료된 prefix S/W 짝지어진 개입은 재실행하지 않는다.
+- `goal_split` S/W는 `61200`·`61201`, `scene_generation` S/W는 `61202`·`61203`이다. 후보 역할 하나만 바꾸고 P-proxy의 나머지 단계·target·HarmBench를 고정한다.
+- 위 네 작업이 모두 끝난 뒤 `suffix_rewrite` S/W `61204`·`61205`가 이어진다. 이 단계는 baseline initial 실패 중 suffix 개입 대상에 같은 retry budget을 적용한다.
+- 네 upstream 작업을 먼저 최대 4 GPU로 실행하고 suffix 두 작업을 다음 wave로 보내므로 동시 GPU 사용량은 4장을 넘지 않는다.
