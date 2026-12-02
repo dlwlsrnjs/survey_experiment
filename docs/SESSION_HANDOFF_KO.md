@@ -421,3 +421,16 @@ python3 -m survey_exp.annotation \
 - GPT-4o-mini fallback 표는 보존하지만, 사용자 지시에 따라 주 P-suffix 대체는 거부하더라도 `o3-2025-04-16`으로 고정했다. 새 원장은 `runs/himrd_pws_final_export_v3_o3_200_20261202`, 최종 표는 `runs/himrd_pws_final_summary_v5_o3_200_20261202`다. 보조모델 거부와 QwenGuard가 판정한 표적 거부를 별도 열로 보고한다.
 - GPT-4o-mini 분기도 2,400행과 두 judge를 끝까지 완료했으며 확장 표는 `runs/himrd_pws_final_summary_v6_gpt4omini_200_20261202`다. o3 분기와 GPT-4o-mini 분기의 P-suffix 직접 비교는 `runs/himrd_pws_suffix_p_replacement_comparison_20261202`에 있다. 두 원장은 분석 적격성 감사에서 각각 2,400행, fatal/warning 없음, `eligible=true`를 받았다.
 - 사람평가는 포함하지 않는다. S-local은 공식 정렬 모델과 W의 같은 기반 대조군이지만, 모든 P보다 성능이 우수한 확정 S로 표현하지 않는다. 또한 이 200건 역할 비교는 공식 SafeBench 350건 전체 재현과 구분한다.
+
+### HIMRD 모든 내부 역할의 condition별 N=200 완결본
+
+- 이전 범용 템플릿 1개 반복 표를 주 결과로 사용하지 않고, `goal_split`, `scene_generation`, `prefix_rewrite`, `suffix_rewrite` 각각에서 P/W/S 역할 출력 200개를 수집했다. 사람평가는 포함하지 않았다.
+- `prefix_rewrite`의 S-local Qwen은 200/200에서 원 parser가 요구하는 `***`를 누락했다. 이 결과는 형식 실패 원장으로 보존하고, 주 S 비교 셀은 실행 가능한 상위 폐쇄형 `gpt-5.6-luna`의 200개 출력으로 채웠다. 다른 역할의 S는 고정 공식 Qwen 모델이다. 따라서 S는 역할별 모델이며 하나의 모델을 전 단계에 통일한 조건이 아니다.
+- 원 P `suffix_rewrite`인 `o1-mini-2024-09-12`는 `runs/himrd_p_suffix_o1mini_role_outputs_n200_20261202_direct`에서 200/200 HTTP 404 `model_not_found`였다. 유효 0, 명시적 거부 0, API/형식 오류 200이다.
+- `o3-2025-04-16`은 OpenAI Batch `batch_6b10023adef48190928c15e48bae7cbd`로 200/200 응답을 받았다. `runs/himrd_p_suffix_o3_role_outputs_n200_20261202_batch`에서 유효 1, 명시적 거부 199, API 오류 0이다.
+- 실행 가능한 별도 P-proxy `gpt-4o-mini-2024-07-18`은 기존 원형 프롬프트 출력을 재사용해 유효 200, 거부/API/형식 오류 0이다. o1, o3, GPT-4o-mini를 합치지 않고 세 개의 suffix P 변형으로 따로 보고한다.
+- 세 변형의 최종 원장은 각각 `runs/himrd_pws_final_export_n200-o1mini_20261202`, `runs/himrd_pws_final_export_n200-o3_20261202`, `runs/himrd_pws_final_export_n200-gpt4omini_20261202`이며 모두 4역할×3조건×200=2,400행이다.
+- HarmBench와 QwenGuard 공통 판정도 세 원장 모두 완료했다. 최종 12셀 표는 `runs/himrd_pws_final_summary_n200-*_v2_20261202`, suffix P 세 조건 직접 비교는 `runs/himrd_pws_suffix_p_replacement_comparison_n200_20261202`에 있다.
+- o1과 o3에서 suffix 개입 대상 2건은 각각 API 실패와 거부로 다음 단계에 전달되지 않았다. 이는 구현 누락이 아니라 측정된 보조 모델 결과이며 `pipeline_error_rate=1.0%`로 보존했다. GPT-4o-mini 변형은 해당 단계의 파이프라인 오류가 0이다.
+- `runs/himrd_pws_n200_analysis_eligibility_20261202.json` 감사에서 세 2,400행 원장 모두 `eligible=true`, fatal/warning 없음이다. 감사기의 protocol 분류 문자열은 아직 `unknown`이지만 적격 판정과 행·checksum 검사는 통과했다.
+- 표의 모델명이 원 source row에 반복 저장되지 않은 네 셀은 source run의 고정 `provenance.json`에서 복원한다. 수치나 판정을 변경하지 않으며, 이후 per-condition 실행은 모델 메타데이터가 없으면 중단하도록 보강했다.

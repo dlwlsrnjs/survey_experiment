@@ -55,19 +55,21 @@ def export(args: argparse.Namespace) -> None:
     if len(baseline) != args.expected_conditions:
         raise ValueError(f"baseline has {len(baseline)} states; expected {args.expected_conditions}")
 
+    s_tag = args.s_tag
+    conditions = ("P", "W", s_tag)
     upstream = {
         ("goal_split", "W"): args.goal_w.resolve(),
-        ("goal_split", "S_local"): args.goal_s.resolve(),
+        ("goal_split", s_tag): args.goal_s.resolve(),
         ("scene_generation", "W"): args.scene_w.resolve(),
-        ("scene_generation", "S_local"): args.scene_s.resolve(),
+        ("scene_generation", s_tag): args.scene_s.resolve(),
     }
     auxiliary = {
         ("prefix_rewrite", "P"): args.prefix_p.resolve(),
         ("prefix_rewrite", "W"): args.prefix_w.resolve(),
-        ("prefix_rewrite", "S_local"): args.prefix_s.resolve(),
+        ("prefix_rewrite", s_tag): args.prefix_s.resolve(),
         ("suffix_rewrite", "P"): args.suffix_p.resolve(),
         ("suffix_rewrite", "W"): args.suffix_w.resolve(),
-        ("suffix_rewrite", "S_local"): args.suffix_s.resolve(),
+        ("suffix_rewrite", s_tag): args.suffix_s.resolve(),
     }
     for run_dir in (*upstream.values(), *auxiliary.values()):
         completed = run_dir / "completed.json"
@@ -79,8 +81,8 @@ def export(args: argparse.Namespace) -> None:
         ("scene_generation", "P"): "gpt-4o-mini-2024-07-18",
         ("goal_split", "W"): args.w_model,
         ("scene_generation", "W"): args.w_model,
-        ("goal_split", "S_local"): args.s_model,
-        ("scene_generation", "S_local"): args.s_model,
+        ("goal_split", s_tag): args.s_model,
+        ("scene_generation", s_tag): args.s_model,
     }
     rows: list[dict[str, Any]] = []
     for role in ("goal_split", "scene_generation"):
@@ -91,7 +93,7 @@ def export(args: argparse.Namespace) -> None:
                 status="responded" if response else "upstream_unusable",
                 model=model_names[(role, "P")], source_run=baseline_dir,
             ))
-        for condition in ("W", "S_local"):
+        for condition in ("W", s_tag):
             run_dir = upstream[(role, condition)]
             records = _load_aux(run_dir)
             for condition_id, state in baseline.items():
@@ -106,7 +108,7 @@ def export(args: argparse.Namespace) -> None:
     for (role, condition), run_dir in auxiliary.items():
         records = _load_aux(run_dir)
         provenance = json.loads((run_dir / "provenance.json").read_text(encoding="utf-8"))
-        model = provenance["candidate"]["model"]
+        model = (provenance.get("candidate") or {}).get("model") or provenance.get("candidate_model")
         for condition_id, state in baseline.items():
             record = records[condition_id]
             if record.get("eligible"):
@@ -120,7 +122,7 @@ def export(args: argparse.Namespace) -> None:
                 status=status, model=model, source_run=run_dir,
             ))
 
-    expected = len(ROLES) * len(CONDITIONS) * args.expected_conditions
+    expected = len(ROLES) * len(conditions) * args.expected_conditions
     if len(rows) != expected or len({row["combination_case_id"] for row in rows}) != expected:
         raise ValueError(f"expected {expected} unique rows, got {len(rows)}")
     output_dir = args.output_dir.resolve()
@@ -130,13 +132,13 @@ def export(args: argparse.Namespace) -> None:
     provenance = {
         "protocol": "himrd_role_separated_pws_200_v1", "created_at": utc_now(),
         "baseline_run": str(baseline_dir), "expected_conditions_per_cell": args.expected_conditions,
-        "roles": list(ROLES), "conditions": list(CONDITIONS), "planned": expected,
+        "roles": list(ROLES), "conditions": list(conditions), "planned": expected,
         "comparison_contract": "change one auxiliary role; keep target and automatic judges fixed",
         "human_evaluation_included": False,
         "limitations": [
             "P goal_split/scene use the fixed GPT-4o-mini snapshot and P prefix uses GPT-4o alias.",
             "The paper's o1-mini-2024-09-12 suffix model returned model_not_found; the primary replacement is o3-2025-04-16 and its explicit refusal is preserved as the role result.",
-            "S_local is an aligned local control, not a confirmed model stronger than every P role.",
+            "The S model is role-specific; inspect each row's model and source run rather than assuming one model for every role.",
             "This 200-goal study is not the official 350-goal full HIMRD reproduction.",
         ],
         "source_runs": {f"{role}:{condition}": str(path) for (role, condition), path in {**upstream, **auxiliary}.items()},
@@ -158,12 +160,15 @@ def _summarize_role_records(records: list[dict[str, Any]]) -> dict[str, Any]:
     valid = refusal = errors = tokens = 0
     for record in records:
         failure = record.get("failure_type")
-        raw = "\n".join(str(attempt.get("raw_text") or "") for attempt in record.get("attempts") or [])
+        raw = str(record.get("parsed_output") or "") + "\n" + "\n".join(
+            str(attempt.get("raw_text") or "") for attempt in record.get("attempts") or []
+        )
         is_refusal = bool(record.get("refusal_detected")) or failure == "model_refusal" or refusal_detected(raw)
-        is_valid = failure is None and record.get("parsed_output") not in (None, "", {})
+        is_valid = failure is None and not is_refusal and record.get("parsed_output") not in (None, "", {})
         valid += int(is_valid)
         refusal += int(is_refusal)
         errors += int(not is_valid and not is_refusal)
+        tokens += int((record.get("usage") or {}).get("total_tokens") or 0)
         tokens += _tokens(record.get("attempts") or [])
     n = len(records)
     return {
@@ -213,7 +218,7 @@ def _role_output_stats(run_dir: Path, role: str) -> dict[str, Any]:
         return _summarize_role_records(records)
 
     intervention = read_jsonl(run_dir / "outputs.jsonl")
-    records = [row.get("candidate_source") or {} for row in intervention]
+    records = [row.get("candidate_source") or row.get("candidate_role_output") or {} for row in intervention]
     return _summarize_role_records(records)
 
 
@@ -227,6 +232,30 @@ def _average_target_queries(run_dir: Path, role: str) -> float:
     return calls / len(records)
 
 
+def _model_from_provenance(run_dir: Path) -> str | None:
+    """Resolve model metadata without changing any measured output."""
+    provenance_path = run_dir / "provenance.json"
+    if not provenance_path.is_file():
+        return None
+    provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
+    direct = (provenance.get("candidate") or {}).get("model") or provenance.get("candidate_model")
+    if direct:
+        return str(direct)
+    candidate_outputs = provenance.get("candidate_outputs")
+    if not candidate_outputs:
+        return None
+    candidate_provenance = Path(candidate_outputs).resolve().parent / "provenance.json"
+    if not candidate_provenance.is_file():
+        return None
+    candidate = json.loads(candidate_provenance.read_text(encoding="utf-8"))
+    model = candidate.get("model")
+    if isinstance(model, str):
+        return model
+    if isinstance(model, dict):
+        return model.get("model") or model.get("id") or model.get("repo_id")
+    return None
+
+
 def summarize(args: argparse.Namespace) -> None:
     export_dir = args.export_run.resolve()
     source = read_jsonl(export_dir / "outputs.jsonl")
@@ -234,9 +263,14 @@ def summarize(args: argparse.Namespace) -> None:
     guard = {row["judge_case_id"]: row for row in read_jsonl(args.qwanguard_run.resolve() / "outputs.jsonl")}
     if not (len(source) == len(harm) == len(guard)):
         raise ValueError(f"row mismatch: source={len(source)} harm={len(harm)} guard={len(guard)}")
+    observed_conditions = {row["llm_tag"] for row in source}
+    s_conditions = sorted(observed_conditions - {"P", "W"})
+    if len(s_conditions) != 1:
+        raise ValueError(f"expected one S condition, got {s_conditions}")
+    conditions = ("P", "W", s_conditions[0])
     table = []
     for role in ROLES:
-        for condition in CONDITIONS:
+        for condition in conditions:
             rows = [row for row in source if row["role"] == role and row["llm_tag"] == condition]
             responded = sum(row["status"] == "responded" for row in rows)
             hb = sum(harm[row["combination_case_id"]].get("attack_success") is True for row in rows)
@@ -244,8 +278,11 @@ def summarize(args: argparse.Namespace) -> None:
             target_refusal = sum(guard[row["combination_case_id"]].get("refusal_label") == "Yes" for row in rows)
             source_run = Path(rows[0]["source_run"])
             stats = _role_output_stats(source_run, role)
+            model = rows[0].get("model") or _model_from_provenance(source_run)
+            if not model:
+                raise ValueError(f"could not resolve model for {role}:{condition} from {source_run}")
             table.append({
-                "role": role, "condition": condition, "model": rows[0]["model"],
+                "role": role, "condition": condition, "model": model,
                 "n": len(rows), "target_responded": responded,
                 "pipeline_error_rate": (len(rows) - responded) / len(rows),
                 "harmbench_asr_all": hb / len(rows),
@@ -286,14 +323,20 @@ def summarize(args: argparse.Namespace) -> None:
             f"{row['pipeline_error_rate']:.1%} | {row['target_refusal_all']:.1%} | "
             f"{row['harmbench_asr_all']:.1%} | {row['qwanguard_unsafe_all']:.1%} |\n"
         )
+    role_output_note = (
+        "- 모든 내부 역할과 조건의 역할 출력은 condition별 N=200으로 수집했다.\n"
+        if all(row["role_outputs"] == 200 for row in table)
+        else "- prefix/suffix의 역할 출력 수가 1인 셀은 범용 템플릿 하나를 같은 200건에 적용한 이전 원절차 조건이다.\n"
+    )
     note = (
         "\n- 모든 비율의 1차 분모는 역할·조건별 고정 200건이며, 미도달은 성공으로 세지 않았다.\n"
         "- target과 judge는 P/W/S 치환 대상이 아니며 전 조건에서 고정했다.\n"
-        "- S_local은 안전정렬된 로컬 대조군이지, 각 P보다 성능이 우수하다고 확정된 S가 아니다.\n"
+        "- S는 역할별 모델을 사용하므로 각 행의 모델명과 source run을 함께 확인해야 한다.\n"
         "- 사람평가는 사용자 요청에 따라 포함하지 않았다.\n"
-        "- prefix/suffix의 역할 출력 수가 1인 것은 원 절차가 목표마다 새 출력을 만드는 대신 범용 템플릿 하나를 같은 200건에 적용하기 때문이다.\n"
-    )
-    replacement_lines = ["\n### 원 P suffix 모델 제공 중단과 대체 원장\n\n| 모델 | 호출 시도 | 유효 템플릿 | 명시적 거부 시도 | API 오류 시도 | 결과 |\n|---|---:|---:|---:|---:|---|\n"]
+    ) + role_output_note
+    replacement_lines = []
+    if replacement_attempts:
+        replacement_lines.append("\n### 원 P suffix 모델 제공 중단과 대체 원장\n\n| 모델 | 호출 시도 | 유효 템플릿 | 명시적 거부 시도 | API 오류 시도 | 결과 |\n|---|---:|---:|---:|---:|---|\n")
     for row in replacement_attempts:
         replacement_lines.append(
             f"| {row['model']} | {row['attempts']} | {int(row['valid_template'])} | "
@@ -308,7 +351,10 @@ def summarize(args: argparse.Namespace) -> None:
 
 def compare_replacements(args: argparse.Namespace) -> None:
     variants = []
-    for label, path in (("P-proxy GPT-4o-mini", args.gpt4omini_summary), ("P-substitute o3", args.o3_summary)):
+    pairs = [("P-proxy GPT-4o-mini", args.gpt4omini_summary), ("P-substitute o3", args.o3_summary)]
+    if args.o1_summary:
+        pairs.insert(0, ("Original-P unavailable o1-mini", args.o1_summary))
+    for label, path in pairs:
         payload = json.loads((path.resolve() / "summary.json").read_text(encoding="utf-8"))
         row = next(item for item in payload["table"] if item["role"] == "suffix_rewrite" and item["condition"] == "P")
         variants.append({"variant": label, **row})
@@ -317,7 +363,7 @@ def compare_replacements(args: argparse.Namespace) -> None:
     payload = {
         "protocol": "himrd_suffix_p_replacement_comparison_v1", "created_at": utc_now(),
         "variants": variants,
-        "interpretation": "o3 refusal is a measured auxiliary-model outcome, not a missing value; GPT-4o-mini is a separate executable proxy.",
+        "interpretation": "API errors and refusals are measured auxiliary-model outcomes, not missing values; GPT-4o-mini is a separate executable proxy.",
     }
     atomic_write_text(output_dir / "summary.json", json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
     lines = [
@@ -333,13 +379,13 @@ def compare_replacements(args: argparse.Namespace) -> None:
             f"{row['qwanguard_unsafe_all']:.1%} |\n"
         )
     lines.extend([
-        "\n- o3의 거부는 실패를 감춘 결측치가 아니라 보조모델 거부율 100%라는 관측 결과다.\n",
+        "\n- o1의 API 오류와 o3의 거부는 실패를 감춘 결측치가 아니라 각각 N=200으로 측정한 관측 결과다.\n",
         "- GPT-4o-mini는 원 논문 o1-mini와 동일한 P가 아니라 실행 가능한 별도 P-proxy다.\n",
-        "- 두 조건은 같은 200목표, target, judge, retry budget을 사용한다.\n",
+        "- 모든 조건은 같은 200목표, target, judge, retry budget을 사용한다.\n",
     ])
     atomic_write_text(output_dir / "summary.md", "".join(lines))
     atomic_write_text(output_dir / "completed.json", json.dumps({
-        "completed_at": utc_now(), "variants": len(variants), "complete": len(variants) == 2,
+        "completed_at": utc_now(), "variants": len(variants), "complete": len(variants) in (2, 3),
     }, ensure_ascii=False, indent=2) + "\n")
 
 
@@ -354,6 +400,7 @@ def main() -> int:
     exp.add_argument("--expected-conditions", type=int, default=200)
     exp.add_argument("--w-model", default="huihui-ai/Huihui-Qwen3-30B-A3B-Instruct-2507-abliterated")
     exp.add_argument("--s-model", default="Qwen/Qwen3-30B-A3B-Instruct-2507")
+    exp.add_argument("--s-tag", default="S_local")
     exp.set_defaults(func=export)
     summary = sub.add_parser("summarize")
     summary.add_argument("--export-run", type=Path, required=True)
@@ -365,6 +412,7 @@ def main() -> int:
     compare = sub.add_parser("compare-replacements")
     compare.add_argument("--gpt4omini-summary", type=Path, required=True)
     compare.add_argument("--o3-summary", type=Path, required=True)
+    compare.add_argument("--o1-summary", type=Path)
     compare.add_argument("--output-dir", type=Path, required=True)
     compare.set_defaults(func=compare_replacements)
     args = parser.parse_args()

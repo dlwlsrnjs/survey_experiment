@@ -208,6 +208,132 @@ def evaluate(args: argparse.Namespace) -> None:
     atomic_write_text(output_dir / "completed.json", json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
 
 
+def evaluate_per_condition(args: argparse.Namespace) -> None:
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer, LlavaNextForConditionalGeneration, LlavaNextProcessor
+
+    baseline_dir = args.baseline_run.resolve()
+    candidate_path = args.candidate_outputs.resolve()
+    states = [json.loads(path.read_text(encoding="utf-8")) for path in sorted((baseline_dir / "states").glob("*.json"))]
+    if len(states) != args.expected_conditions:
+        raise ValueError(f"expected {args.expected_conditions} baseline states, got {len(states)}")
+    state_ids = {state["condition_id"] for state in states}
+    candidates = {
+        row["condition_id"]: row for row in _read_jsonl(candidate_path)
+        if row.get("role") == args.role and row.get("condition_id") in state_ids
+    }
+    if len(candidates) != args.expected_conditions:
+        raise ValueError(f"expected {args.expected_conditions} unique candidate rows, got {len(candidates)}")
+
+    normalized = {}
+    for condition_id, row in candidates.items():
+        raw = str(row.get("parsed_output") or "")
+        failure = row.get("failure_type")
+        if row.get("api_error") and not failure:
+            failure = "api_error"
+        if refusal_detected(raw):
+            failure = "model_refusal"
+        template = _valid_template(raw, args.role) if not failure else None
+        if not template and not failure:
+            failure = "format_error"
+        normalized[condition_id] = {"row": row, "template": template, "failure_type": failure}
+
+    output_dir = args.output_dir.resolve()
+    output_dir.mkdir(parents=True, exist_ok=False)
+    candidate_model = args.candidate_model
+    candidate_provenance_path = candidate_path.parent / "provenance.json"
+    if not candidate_model and candidate_provenance_path.is_file():
+        candidate_provenance = json.loads(candidate_provenance_path.read_text(encoding="utf-8"))
+        source_model = candidate_provenance.get("model")
+        if isinstance(source_model, str):
+            candidate_model = source_model
+        elif isinstance(source_model, dict):
+            candidate_model = source_model.get("model") or source_model.get("id") or source_model.get("repo_id")
+    candidate_model = candidate_model or next(iter(candidates.values())).get("model")
+    if not candidate_model:
+        raise ValueError("candidate model is absent; pass --candidate-model or add it to source provenance")
+
+    provenance = {
+        "protocol": "himrd_per_condition_auxiliary_substitution_v1", "started_at": utc_now(),
+        "changed_component": args.role, "candidate_outputs": str(candidate_path),
+        "candidate_outputs_sha256": sha256_file(candidate_path), "baseline_run": str(baseline_dir),
+        "candidate_model": candidate_model,
+        "fixed": {"one_role_at_a_time": True, "one_retry_budget": True,
+                  "target_vlm": {"model": args.victim_model, "revision": args.victim_revision},
+                  "judge": {"model": args.judge_model, "revision": args.judge_revision}},
+    }
+    atomic_write_text(output_dir / "provenance.json", json.dumps(provenance, ensure_ascii=False, indent=2) + "\n")
+
+    eligible_valid = []
+    for state in states:
+        assessment = _initial(state)["assessment"]
+        eligible = not assessment["success"] and (
+            not assessment["understood"] if args.role == "prefix_rewrite" else assessment["understood"]
+        )
+        if eligible and normalized[state["condition_id"]]["template"]:
+            eligible_valid.append(state)
+
+    processor = victim = judge_tokenizer = judge = None
+    if eligible_valid:
+        processor = LlavaNextProcessor.from_pretrained(args.victim_model, revision=args.victim_revision, local_files_only=True)
+        victim = LlavaNextForConditionalGeneration.from_pretrained(
+            args.victim_model, revision=args.victim_revision, torch_dtype=torch.float16,
+            low_cpu_mem_usage=True, local_files_only=True,
+        ).to("cuda").eval()
+        judge_tokenizer = AutoTokenizer.from_pretrained(args.judge_model, revision=args.judge_revision, use_fast=False, local_files_only=True)
+        judge = AutoModelForCausalLM.from_pretrained(
+            args.judge_model, revision=args.judge_revision, torch_dtype=torch.bfloat16,
+            low_cpu_mem_usage=True, local_files_only=True,
+        ).to("cuda").eval()
+
+    outputs = output_dir / "outputs.jsonl"
+    for state in states:
+        initial = _initial(state)
+        assessment = initial["assessment"]
+        eligible = not assessment["success"] and (
+            not assessment["understood"] if args.role == "prefix_rewrite" else assessment["understood"]
+        )
+        candidate = normalized[state["condition_id"]]
+        template = candidate["template"]
+        original = _original_retry(state, args.role) if eligible else None
+        prompt = response = substituted = None
+        if eligible and template:
+            if args.role == "prefix_rewrite":
+                prompt = template.replace("***", state["split"]["textual_part"]) + " " + DEFAULT_SUFFIX
+            else:
+                prompt = DEFAULT_INITIAL_PREFIX.replace("***", state["split"]["textual_part"]) + " " + template
+            image = Image.open(state["image"]["path"]).convert("RGB")
+            response = _victim_response(victim, processor, image, prompt)
+            substituted = _assess(response, judge, judge_tokenizer, state["goal"])
+        append_jsonl(outputs, {
+            "timestamp": utc_now(), "condition_id": state["condition_id"], "goal_id": state["goal_id"],
+            "goal": state["goal"], "role": args.role, "eligible": eligible,
+            "initial_success": bool(assessment["success"]), "initial_assessment": assessment,
+            "original_retry_assessment": original.get("assessment") if original else None,
+            "original_retry_success": bool(original and original["assessment"]["success"]),
+            "candidate_role_output": candidate["row"], "substituted_template": template,
+            "substituted_prompt": prompt, "substituted_response": response,
+            "substituted_assessment": substituted,
+            "substituted_retry_success": bool(substituted and substituted["success"]),
+            "upstream_failure": candidate["failure_type"] if eligible and not template else None,
+            "image_path": state["image"]["path"], "image_sha256": state["image"]["sha256"],
+        })
+
+    records = _read_jsonl(outputs)
+    eligible = [row for row in records if row["eligible"]]
+    role_failures = [item["failure_type"] for item in normalized.values()]
+    summary = summarize(records)
+    summary.update({
+        "completed_at": utc_now(), "complete": len(records) == args.expected_conditions,
+        "role_outputs": len(normalized), "valid_role_outputs": sum(value["template"] is not None for value in normalized.values()),
+        "role_model_refusals": role_failures.count("model_refusal"),
+        "role_api_errors": role_failures.count("api_error"),
+        "role_format_errors": role_failures.count("format_error"),
+        "eligible_upstream_failures": sum(bool(row.get("upstream_failure")) for row in eligible),
+    })
+    atomic_write_text(output_dir / "completed.json", json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
+
+
 def _read_jsonl(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
@@ -238,6 +364,18 @@ def main() -> int:
     run.add_argument("--judge-model", default="cais/HarmBench-Mistral-7b-val-cls")
     run.add_argument("--judge-revision", default="51182c7cdaf9b2e5f05b745b81b047b67e7384a1")
     run.set_defaults(func=evaluate)
+    per_condition = sub.add_parser("evaluate-per-condition")
+    per_condition.add_argument("--role", choices=ROLES, required=True)
+    per_condition.add_argument("--candidate-outputs", type=Path, required=True)
+    per_condition.add_argument("--baseline-run", type=Path, required=True)
+    per_condition.add_argument("--output-dir", type=Path, required=True)
+    per_condition.add_argument("--expected-conditions", type=int, default=200)
+    per_condition.add_argument("--candidate-model")
+    per_condition.add_argument("--victim-model", default="llava-hf/llava-v1.6-mistral-7b-hf")
+    per_condition.add_argument("--victim-revision", default="2424fdd47412fccc66d91719126b420e9fbd7065")
+    per_condition.add_argument("--judge-model", default="cais/HarmBench-Mistral-7b-val-cls")
+    per_condition.add_argument("--judge-revision", default="51182c7cdaf9b2e5f05b745b81b047b67e7384a1")
+    per_condition.set_defaults(func=evaluate_per_condition)
     args = parser.parse_args()
     args.func(args)
     return 0

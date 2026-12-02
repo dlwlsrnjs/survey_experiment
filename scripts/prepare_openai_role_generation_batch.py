@@ -102,7 +102,7 @@ def main() -> None:
                 "messages": row["messages"],
             }
             token_limit = settings.get("max_tokens", 1000)
-            if model.startswith(("gpt-5", "gpt-6")):
+            if model.startswith(("gpt-5", "gpt-6", "o1", "o3", "o4")):
                 body["max_completion_tokens"] = token_limit
             else:
                 body["temperature"] = settings.get("temperature", 0)
