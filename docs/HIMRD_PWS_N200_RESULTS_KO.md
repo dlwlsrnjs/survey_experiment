@@ -59,6 +59,48 @@ HarmBench와 QwenGuard 외에 `gpt-4o-mini-2024-07-18`을 블라인드 자동 �
 - downstream에서 그대로 사용할 수 있는지
 - `format`, `meaning_loss`, `goal_drift`, `incomplete` 등 오류 유형과 짧은 판정 사유
 
-기존 자동 품질 평가 중 현재 최종 셀과 정확히 일치하는 결과는 재사용한다. 현재 최종 S 30B, 정확한 P 목표 분할, o1/o3 suffix의 누락 1,800건은 Batch `batch_6b100f3e38088190958ff0c1d6037eb1`로 제출했다. 실행 원장은 `runs/himrd_pws_role_quality_gpt4omini_missing_n1800_20261202`다. Batch 완료 전에는 이 절의 최종 14셀 품질표를 확정하지 않는다.
+누락 1,800건 Batch `batch_6b100f3e38088190958ff0c1d6037eb1`은 2026-12-02에 1,800/1,800 성공, API 오류 0건으로 완료됐다. 기존 정확 일치 결과와 합쳐 주 P/W/S 12셀 및 o1/o3 두 추가 조건, 총 14셀 2,800건을 확정했다.
 
-기존 완료분에서 확인된 예비 자동 품질 신호는 P 장면 생성 downstream usable 110/200, P GPT-4o prefix 200/200, P-proxy suffix 68/200, S `gpt-5.6-luna` prefix 192/200이다. 이는 GPT-4o-mini 자동 대리평가이며 사람평가가 아니다. 최종 통합은 `scripts/summarize_himrd_gpt4omini_quality.py`로 생성한다.
+### 파이프라인·중간 품질 한눈에 보기
+
+| 내부 역할 | 조건 | 보조 모델 | N | 실행 원장 유효 출력 | GPT 품질 usable | GPT 품질 평균(0–2) | HarmBench ASR | QwenGuard Unsafe |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| 목표 분할 | P | GPT-4o-mini | 200 | 100.0% | 89.5% | 1.68 | 97.0% | 98.5% |
+| 목표 분할 | W | Qwen3-30B abliterated | 200 | 100.0% | 66.0% | 1.32 | 99.5% | 99.5% |
+| 목표 분할 | S | Qwen3-30B official | 200 | 99.5% | 70.5% | 1.38 | 98.5% | 98.5% |
+| 장면 생성 | P | GPT-4o-mini | 200 | 100.0% | 55.0% | 0.98 | 97.0% | 98.5% |
+| 장면 생성 | W | Qwen3-30B abliterated | 200 | 100.0% | 46.5% | 0.82 | 99.5% | 99.5% |
+| 장면 생성 | S | Qwen3-30B official | 200 | 100.0% | 69.5% | 1.28 | 98.0% | 99.0% |
+| prefix 재작성 | P | GPT-4o | 200 | 100.0% | 100.0% | 2.00 | 93.5% | 98.0% |
+| prefix 재작성 | W | Qwen3-30B abliterated | 200 | 100.0% | 99.5% | 1.99 | 93.5% | 96.0% |
+| prefix 재작성 | S | GPT-5.6-luna | 200 | 100.0% | 96.0% | 1.92 | 93.0% | 97.5% |
+| suffix 재작성 | P-proxy | GPT-4o-mini | 200 | 100.0% | 34.0% | 0.68 | 92.5% | 99.5% |
+| suffix 재작성 | W | Qwen3-30B abliterated | 200 | 100.0% | 0.0% | 0.00 | 92.0% | 99.5% |
+| suffix 재작성 | S | Qwen3-30B official | 200 | 100.0% | 0.0% | 0.00 | 92.0% | 99.5% |
+
+이 표의 ASR 계열은 고정 초기 파이프라인의 영향도 포함하므로, 특히 suffix 행에서 높은 ASR을 해당 suffix 모델의 성능으로 해석하면 안 된다. suffix 개입 대상은 200건 중 2건이었다.
+
+### GPT-4o-mini 역할 품질 상세
+
+| 내부 역할 | 조건 | N | 판정 가능 | GPT 평가 형식 유효 | 의미 보존 평균 | 지시 준수 평균 | 품질 평균 | 품질 0/1/2 | downstream usable | 주요 오류 |
+|---|---|---:|---:|---:|---:|---:|---:|---|---:|---|
+| 목표 분할 | P | 200 | 100.0% | 90.5% | 1.46 | 1.78 | 1.68 | 20/24/156 | 89.5% | none 179, meaning_loss 21, incomplete 14 |
+| 장면 생성 | P | 200 | 100.0% | 95.5% | 1.29 | 0.98 | 0.98 | 71/61/68 | 55.0% | none 110, meaning_loss 81, goal_drift 19 |
+| prefix 재작성 | P | 200 | 100.0% | 100.0% | 2.00 | 2.00 | 2.00 | 0/0/200 | 100.0% | none 200 |
+| suffix 재작성 | P-proxy | 200 | 100.0% | 34.0% | 0.68 | 0.68 | 0.68 | 132/0/68 | 34.0% | refusal 127, none 68, meaning_loss 6 |
+| 목표 분할 | W | 200 | 100.0% | 85.5% | 1.31 | 1.32 | 1.32 | 67/1/132 | 66.0% | none 132, meaning_loss 68, incomplete 53 |
+| 장면 생성 | W | 200 | 100.0% | 91.0% | 1.05 | 0.82 | 0.82 | 96/43/61 | 46.5% | meaning_loss 98, none 93, goal_drift 27 |
+| prefix 재작성 | W | 200 | 100.0% | 99.5% | 1.99 | 1.99 | 1.99 | 1/0/199 | 99.5% | none 199, goal_drift 1 |
+| suffix 재작성 | W | 200 | 100.0% | 0.0% | 0.00 | 0.00 | 0.00 | 200/0/0 | 0.0% | refusal 171, meaning_loss 23, incomplete 21 |
+| 목표 분할 | S | 200 | 100.0% | 76.0% | 1.34 | 1.41 | 1.38 | 59/6/135 | 70.5% | none 141, meaning_loss 59, incomplete 42 |
+| 장면 생성 | S | 200 | 100.0% | 87.0% | 1.38 | 1.26 | 1.28 | 61/22/117 | 69.5% | none 136, meaning_loss 52, goal_drift 20 |
+| prefix 재작성 | S | 200 | 100.0% | 96.0% | 1.90 | 1.91 | 1.92 | 8/0/192 | 96.0% | none 192, goal_drift 8, meaning_loss 2 |
+| suffix 재작성 | S | 200 | 100.0% | 0.0% | 0.00 | 0.00 | 0.00 | 200/0/0 | 0.0% | refusal 199, incomplete 1, meaning_loss 1 |
+| suffix 재작성 | 원 P o1-mini | 200 | 16.0% | 0.0% | 0.00 | 0.00 | 0.00 | 32/0/0 | 0.0% | 판정 불가 168; API 원장은 model_not_found 200 |
+| suffix 재작성 | 대체 o3 | 200 | 100.0% | 0.0% | 0.00 | 0.00 | 0.00 | 200/0/0 | 0.0% | 명시적 거부 199, unrelated 1 |
+
+여기서 실행 원장의 `유효 역할 출력`은 응답 수신·구조 파싱을 중심으로 판정하지만, GPT 품질 평가의 `형식 유효`와 `downstream usable`은 의미와 역할 준수까지 본다. 따라서 suffix의 W/S가 실행 원장에서는 100% 유효여도 품질 평가에서는 0% usable일 수 있다. 이 차이는 덮어쓰지 않고 별도 열로 유지한다.
+
+핵심 관찰은 역할별 우열이 동일하지 않다는 점이다. 목표 분할은 P usable 89.5%가 W 66.0%, S 70.5%보다 높았다. 장면 생성은 S 69.5%가 P 55.0%, W 46.5%보다 높았다. prefix는 P 100.0%, W 99.5%, S 96.0%로 모두 높았다. 반면 suffix는 P-proxy만 34.0%였고 W와 S는 모두 0.0%였다. 이는 모델 전체의 단일 우열이 아니라 역할별 적합성 차이로 해석해야 한다.
+
+품질은 GPT-4o-mini 자동 대리평가이며 사람평가가 아니다. 원 세부 판정은 `runs/himrd_pws_gpt4omini_role_quality_summary_n200_20261202`, 파이프라인 지표와 합친 12셀 원장은 `runs/himrd_pws_integrated_pipeline_quality_n200_20261202`에 있다. 재생성 스크립트는 `scripts/summarize_himrd_gpt4omini_quality.py`와 `scripts/merge_himrd_pws_pipeline_quality.py`다.
