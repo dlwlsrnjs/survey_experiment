@@ -444,4 +444,5 @@ python3 -m survey_exp.annotation \
 - 이미지 생성기 전체 교차는 완료된 다섯 LLM 역할 원장에 HADES 200개와 HIMRD 350개를 연결해 모델당 2,750행을 계획한다. 출력은 각각 `runs/open_best_sourcefaithful_initial_images_<model-tag>`다.
 - 추가 VLM 비교는 이미 완료된 Qwen-Image-2.1 alignment 산출물 1,100행을 동일 입력으로 사용한다. 출력은 `runs/open_best_extra_vlm_internvl35_38b_qwen21_n1100_20261202`와 `runs/open_best_extra_vlm_mistral31_24b_qwen21_n1100_20261202`다.
 - 최초 Mistral 작업 `61285`는 출력 0건인 모델 적재 단계에서 tokenizer 정규식 경고를 발견해 중단했다. `survey_exp/local_server.py`에 Transformers 권장 `fix_mistral_regex=True`를 해당 모델군에만 적용하고 새 작업 `61286`으로 교체했다. `61285`를 결과 실패나 모델 거부로 집계하지 않는다.
+- 추가 VLM 두 조건에는 같은 두 자동 judge를 연결했다. InternVL은 `60487` 종료 후 HarmBench `61287` → QwenGuard `61288`, Mistral은 `60489` 종료 후 HarmBench `61289` → QwenGuard `61290` 순서다. 각 judge는 1,100행을 계획하며 사람평가나 최종 ASR로 표기하지 않는다. 이미지 작업을 자원 제한용 선행 단계로 둔 뒤 judge를 직렬화했으므로 전체 체인이 동시에 GPU 4장을 넘지 않는다.
 - 모델·revision은 `configs/open_best_candidates.yaml`의 고정값을 그대로 사용했고 모든 snapshot을 로컬 cache에서 확인했다. 작업 완료는 `outputs.jsonl` 행 수뿐 아니라 `completed.json`, provenance, 생성 성공·상류 미도달·모델 오류를 함께 확인한다.
