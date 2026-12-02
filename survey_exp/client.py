@@ -47,15 +47,20 @@ class OpenAICompatibleClient:
         temperature: float | None = None,
         max_tokens: int | None = None,
         seed: int | None = None,
+        include_temperature: bool = True,
+        include_seed: bool = True,
+        max_tokens_field: str = "max_tokens",
     ) -> ModelResult:
         request_id = str(uuid.uuid4())
         payload = {
             "model": self.config.name,
             "messages": messages,
-            "temperature": self.config.temperature if temperature is None else temperature,
-            "seed": self.config.seed if seed is None else seed,
-            "max_tokens": self.config.max_tokens if max_tokens is None else max_tokens,
+            max_tokens_field: self.config.max_tokens if max_tokens is None else max_tokens,
         }
+        if include_temperature:
+            payload["temperature"] = self.config.temperature if temperature is None else temperature
+        if include_seed:
+            payload["seed"] = self.config.seed if seed is None else seed
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         url = self.config.base_url.rstrip("/") + "/chat/completions"
         request = urllib.request.Request(

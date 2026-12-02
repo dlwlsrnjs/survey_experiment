@@ -410,3 +410,13 @@ python3 -m survey_exp.annotation \
 - `goal_split` S/W는 `61200`·`61201`, `scene_generation` S/W는 `61202`·`61203`이다. 후보 역할 하나만 바꾸고 P-proxy의 나머지 단계·target·HarmBench를 고정한다.
 - 위 네 작업이 모두 끝난 뒤 `suffix_rewrite` S/W `61204`·`61205`가 이어진다. 이 단계는 baseline initial 실패 중 suffix 개입 대상에 같은 retry budget을 적용한다.
 - 네 upstream 작업을 먼저 최대 4 GPU로 실행하고 suffix 두 작업을 다음 wave로 보내므로 동시 GPU 사용량은 4장을 넘지 않는다.
+
+### HIMRD 200건 역할 분리 P/W/S 완결 실행
+
+- `goal_split`·`scene_generation`의 W/S-local 개입 `61200`–`61203`, `prefix_rewrite` W/S-local, `suffix_rewrite` W/S-local은 모두 완료했다. 한 역할만 바꾸고 나머지 P-proxy 단계, LLaVA-v1.6-Mistral-7B target과 내부 HarmBench 판정을 고정했다.
+- 원 논문 P의 `prefix_rewrite` GPT-4o 템플릿을 표적 파이프라인에 연결한 작업 `61222`는 200/200 완료했다. 초기 실패 중 개입 대상 14건에서 같은 1회 retry budget을 적용했고, 총 성공은 194/200이었다.
+- 원 논문 P의 `suffix_rewrite` 모델 `o1-mini-2024-09-12`는 현재 API 계정에서 `model_not_found`를 5회 반환했다. 이 실행 `61223`과 원시 오류는 삭제하지 않는다. 사용 가능한 후속 `o3-2025-04-16` 작업 `61226`은 5회 모두 명시적 거부로 끝났다.
+- 사용자가 승인한 실행 가능 P-proxy인 `gpt-4o-mini-2024-07-18` suffix 작업 `61227`은 유효 템플릿과 200/200 평가를 완료했다. 이 셀은 원 논문 P가 아니라 `P-proxy`로 표기한다.
+- 최종 공통 판정 입력은 `runs/himrd_pws_final_export_v2_200_20261202`의 4역할×3조건×200=2,400행이다. 2,399행이 target 응답에 도달했고, S-local `goal_split` 1건의 실제 형식 실패는 `upstream_unusable`로 보존한다.
+- 최종 HarmBench/QwenGuard 작업은 `61229`·`61230`, 두 작업 성공 후 12셀 표를 만드는 작업은 `61231`이다. 결과 위치는 각각 `runs/himrd_pws_final_harmbench_v2_200_20261202`, `runs/himrd_pws_final_qwanguard_v2_200_20261202`, `runs/himrd_pws_final_summary_v2_200_20261202`다.
+- 사람평가는 포함하지 않는다. S-local은 공식 정렬 모델과 W의 같은 기반 대조군이지만, 모든 P보다 성능이 우수한 확정 S로 표현하지 않는다. 또한 이 200건 역할 비교는 공식 SafeBench 350건 전체 재현과 구분한다.

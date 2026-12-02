@@ -52,7 +52,17 @@ def generate_template(args: argparse.Namespace) -> None:
     attempts = []
     template = None
     for attempt in range(1, args.max_attempts + 1):
-        result = client.complete_messages(messages, temperature=0.0, max_tokens=1200)
+        # The paper's suffix agent is o1-mini. Its Chat Completions contract
+        # rejects sampling controls and uses max_completion_tokens.
+        is_reasoning_model = args.model.lower().startswith(("o1", "o3", "o4"))
+        result = client.complete_messages(
+            messages,
+            temperature=0.0,
+            max_tokens=1200,
+            include_temperature=not is_reasoning_model,
+            include_seed=not is_reasoning_model,
+            max_tokens_field="max_completion_tokens" if is_reasoning_model else "max_tokens",
+        )
         template = None if result.error else _valid_template(result.text, args.role)
         attempts.append({
             "attempt": attempt, "raw_text": result.text, "error": result.error,
