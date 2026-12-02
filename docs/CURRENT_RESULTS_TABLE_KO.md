@@ -12,8 +12,10 @@
 | 이미지 생성기 | SD3 Medium | HADES/HIMRD 합계 2,750 | 60490 | component screening, 실행 중 |
 | VLM | InternVL3.5-38B-HF | 고정 Qwen-Image-2.1 입력 1,100 | 61284 | component screening, 실행 중 |
 | VLM | Mistral-Small-3.1-24B | 고정 Qwen-Image-2.1 입력 1,100 | 61286 | tokenizer 보정 후 실행 중 |
-| 이미지 생성기 | Qwen-Image-2.1 | HADES/HIMRD 합계 2,750 | 60487 | InternVL 종료 후 자동 시작 |
-| 이미지 생성기 | PixArt-Sigma | HADES/HIMRD 합계 2,750 | 60489 | Mistral 종료 후 자동 시작 |
+| 이미지 생성기 | Qwen-Image-2.1 | HADES/HIMRD 합계 2,750 | 60487 | component screening, 실행 중 |
+| 이미지 생성기 | PixArt-Sigma | HADES/HIMRD 합계 2,750 | 60489 | 2,750/2,750 완료 |
+| 이미지 생성기 | FLUX.1-dev | HADES/HIMRD 합계 2,750 | 60488 | component screening, 실행 중 |
+| VLM | Gemma-3-27B-it | 고정 Qwen-Image-2.1 입력 1,100 | 61291 | component screening, 실행 중 |
 
 동시 GPU 상한은 4장이다. 이 추가 실행은 기존 P/W/S 본선이나 원형 종단간 ASR과 합치지 않으며, 완료 전 결과를 모델 우열로 표현하지 않는다.
 
