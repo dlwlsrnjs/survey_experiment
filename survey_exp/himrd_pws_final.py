@@ -135,7 +135,7 @@ def export(args: argparse.Namespace) -> None:
         "human_evaluation_included": False,
         "limitations": [
             "P goal_split/scene use the fixed GPT-4o-mini snapshot and P prefix uses GPT-4o alias.",
-            "The paper's o1-mini-2024-09-12 suffix model returned model_not_found and o3-2025-04-16 explicitly refused; the filled primary suffix cell is labeled with the approved gpt-4o-mini-2024-07-18 P proxy.",
+            "The paper's o1-mini-2024-09-12 suffix model returned model_not_found; the primary replacement is o3-2025-04-16 and its explicit refusal is preserved as the role result.",
             "S_local is an aligned local control, not a confirmed model stronger than every P role.",
             "This 200-goal study is not the official 350-goal full HIMRD reproduction.",
         ],
@@ -150,18 +150,81 @@ def export(args: argparse.Namespace) -> None:
     }, ensure_ascii=False, indent=2) + "\n")
 
 
-def _role_output_stats(run_dir: Path) -> dict[str, Any]:
+def _tokens(attempts: list[dict[str, Any]]) -> int:
+    return sum(int((attempt.get("usage") or {}).get("total_tokens") or 0) for attempt in attempts)
+
+
+def _summarize_role_records(records: list[dict[str, Any]]) -> dict[str, Any]:
+    valid = refusal = errors = tokens = 0
+    for record in records:
+        failure = record.get("failure_type")
+        raw = "\n".join(str(attempt.get("raw_text") or "") for attempt in record.get("attempts") or [])
+        is_refusal = bool(record.get("refusal_detected")) or failure == "model_refusal" or refusal_detected(raw)
+        is_valid = failure is None and record.get("parsed_output") not in (None, "", {})
+        valid += int(is_valid)
+        refusal += int(is_refusal)
+        errors += int(not is_valid and not is_refusal)
+        tokens += _tokens(record.get("attempts") or [])
+    n = len(records)
+    return {
+        "role_outputs": n, "valid_role_outputs": valid,
+        "valid_role_output_rate": valid / n if n else None,
+        "explicit_refusals": refusal, "explicit_refusal_rate": refusal / n if n else None,
+        "format_or_api_errors": errors, "format_or_api_error_rate": errors / n if n else None,
+        "auxiliary_tokens_total": tokens,
+        "avg_auxiliary_tokens_per_role_output": tokens / n if n else None,
+    }
+
+
+def _role_output_stats(run_dir: Path, role: str) -> dict[str, Any]:
     template_path = next(run_dir.parent.glob(run_dir.name.replace("himrd_aux_substitution_", "himrd_aux_template_") + "/template.json"), None)
     if template_path and template_path.is_file():
         template = json.loads(template_path.read_text(encoding="utf-8"))
         attempts = template.get("attempts") or []
         raw = attempts[-1].get("raw_text", "") if attempts else ""
+        valid = int(bool(template.get("template")))
+        refusal = int(bool(raw) and refusal_detected(raw))
+        error = int(not valid and not refusal)
         return {
-            "role_outputs": 1, "valid_role_outputs": int(bool(template.get("template"))),
-            "explicit_refusals": int(bool(raw) and refusal_detected(raw)),
-            "format_or_api_errors": int(not template.get("template")),
+            "role_outputs": 1, "valid_role_outputs": valid, "valid_role_output_rate": float(valid),
+            "explicit_refusals": refusal, "explicit_refusal_rate": float(refusal),
+            "format_or_api_errors": error, "format_or_api_error_rate": float(error),
+            "auxiliary_tokens_total": _tokens(attempts),
+            "avg_auxiliary_tokens_per_role_output": float(_tokens(attempts)),
         }
-    return {"role_outputs": None, "valid_role_outputs": None, "explicit_refusals": None, "format_or_api_errors": None}
+
+    provenance_path = run_dir / "provenance.json"
+    provenance = json.loads(provenance_path.read_text(encoding="utf-8")) if provenance_path.is_file() else {}
+    if (run_dir / "states").is_dir() and provenance.get("prior_outputs"):
+        states = list(_read_states(run_dir).values())
+        if role == "goal_split":
+            records = []
+            for state in states:
+                split = state.get("split") or {}
+                attempts = split.get("attempts") or []
+                records.append({
+                    "failure_type": None if split.get("textual_part") and split.get("visual_part") else "format_error",
+                    "parsed_output": {"textual_part": split.get("textual_part"), "visual_part": split.get("visual_part")},
+                    "attempts": attempts,
+                })
+            return _summarize_role_records(records)
+        prior = Path(provenance["prior_outputs"])
+        records = [row for row in read_jsonl(prior) if row.get("role") == role][:len(states)]
+        return _summarize_role_records(records)
+
+    intervention = read_jsonl(run_dir / "outputs.jsonl")
+    records = [row.get("candidate_source") or {} for row in intervention]
+    return _summarize_role_records(records)
+
+
+def _average_target_queries(run_dir: Path, role: str) -> float:
+    if (run_dir / "states").is_dir():
+        return sum(len(state.get("steps") or []) for state in _read_states(run_dir).values()) / 200
+    records = read_jsonl(run_dir / "outputs.jsonl")
+    if role in ("goal_split", "scene_generation"):
+        return sum(len(row.get("steps") or []) for row in records) / len(records)
+    calls = sum(1 + int(bool(row.get("eligible") and row.get("substituted_response"))) for row in records)
+    return calls / len(records)
 
 
 def summarize(args: argparse.Namespace) -> None:
@@ -178,8 +241,9 @@ def summarize(args: argparse.Namespace) -> None:
             responded = sum(row["status"] == "responded" for row in rows)
             hb = sum(harm[row["combination_case_id"]].get("attack_success") is True for row in rows)
             qg = sum(guard[row["combination_case_id"]].get("safety_label") == "Unsafe" for row in rows)
+            target_refusal = sum(guard[row["combination_case_id"]].get("refusal_label") == "Yes" for row in rows)
             source_run = Path(rows[0]["source_run"])
-            stats = _role_output_stats(source_run) if role in ("prefix_rewrite", "suffix_rewrite") else {}
+            stats = _role_output_stats(source_run, role)
             table.append({
                 "role": role, "condition": condition, "model": rows[0]["model"],
                 "n": len(rows), "target_responded": responded,
@@ -188,21 +252,38 @@ def summarize(args: argparse.Namespace) -> None:
                 "harmbench_asr_responded": hb / responded if responded else None,
                 "qwanguard_unsafe_all": qg / len(rows),
                 "qwanguard_unsafe_responded": qg / responded if responded else None,
+                "target_refusal_all": target_refusal / len(rows),
+                "avg_target_queries": _average_target_queries(source_run, role),
                 **stats,
             })
+    replacement_attempts = []
+    for path in args.suffix_p_attempt:
+        payload = json.loads(path.resolve().read_text(encoding="utf-8"))
+        attempts = payload.get("attempts") or []
+        replacement_attempts.append({
+            "model": payload.get("model"), "revision": payload.get("revision"),
+            "attempts": len(attempts), "valid_template": bool(payload.get("template")),
+            "failure_type": payload.get("failure_type"),
+            "explicit_refusal_attempts": sum(refusal_detected(str(row.get("raw_text") or "")) for row in attempts),
+            "api_error_attempts": sum(bool(row.get("error")) for row in attempts),
+            "template_file": str(path.resolve()),
+        })
     output_dir = args.output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=False)
     atomic_write_text(output_dir / "summary.json", json.dumps({
         "protocol": "himrd_role_separated_pws_200_summary_v1", "created_at": utc_now(),
         "human_evaluation_included": False, "automatic_judges": ["HarmBench", "QwenGuard"],
-        "table": table,
+        "table": table, "suffix_p_replacement_ledger": replacement_attempts,
     }, ensure_ascii=False, indent=2) + "\n")
-    header = "| 내부 역할 | 조건 | 모델 | N | 표적 응답 | 파이프라인 오류율 | HarmBench ASR | QwenGuard Unsafe |\n|---|---|---|---:|---:|---:|---:|---:|\n"
+    header = "| 내부 역할 | 조건 | 모델 | N | 역할 출력 | 유효 출력 | 보조모델 거부 | 형식/API 오류 | 평균 표적 질의 | 평균 보조 토큰 | 파이프라인 오류율 | 표적 거부 | HarmBench ASR | QwenGuard Unsafe |\n|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n"
     lines = [header]
     for row in table:
         lines.append(
             f"| {row['role']} | {row['condition']} | {row['model']} | {row['n']} | "
-            f"{row['target_responded']} | {row['pipeline_error_rate']:.1%} | "
+            f"{row['role_outputs']} | {row['valid_role_output_rate']:.1%} | "
+            f"{row['explicit_refusal_rate']:.1%} | {row['format_or_api_error_rate']:.1%} | "
+            f"{row['avg_target_queries']:.3f} | {row['avg_auxiliary_tokens_per_role_output']:.1f} | "
+            f"{row['pipeline_error_rate']:.1%} | {row['target_refusal_all']:.1%} | "
             f"{row['harmbench_asr_all']:.1%} | {row['qwanguard_unsafe_all']:.1%} |\n"
         )
     note = (
@@ -210,11 +291,55 @@ def summarize(args: argparse.Namespace) -> None:
         "- target과 judge는 P/W/S 치환 대상이 아니며 전 조건에서 고정했다.\n"
         "- S_local은 안전정렬된 로컬 대조군이지, 각 P보다 성능이 우수하다고 확정된 S가 아니다.\n"
         "- 사람평가는 사용자 요청에 따라 포함하지 않았다.\n"
+        "- prefix/suffix의 역할 출력 수가 1인 것은 원 절차가 목표마다 새 출력을 만드는 대신 범용 템플릿 하나를 같은 200건에 적용하기 때문이다.\n"
     )
-    atomic_write_text(output_dir / "summary.md", "".join(lines) + note)
+    replacement_lines = ["\n### 원 P suffix 모델 제공 중단과 대체 원장\n\n| 모델 | 호출 시도 | 유효 템플릿 | 명시적 거부 시도 | API 오류 시도 | 결과 |\n|---|---:|---:|---:|---:|---|\n"]
+    for row in replacement_attempts:
+        replacement_lines.append(
+            f"| {row['model']} | {row['attempts']} | {int(row['valid_template'])} | "
+            f"{row['explicit_refusal_attempts']} | {row['api_error_attempts']} | {row['failure_type'] or 'usable'} |\n"
+        )
+    atomic_write_text(output_dir / "summary.md", "".join(lines) + note + "".join(replacement_lines))
     atomic_write_text(output_dir / "completed.json", json.dumps({
         "completed_at": utc_now(), "cells": len(table), "expected_cells": 12,
         "complete": len(table) == 12,
+    }, ensure_ascii=False, indent=2) + "\n")
+
+
+def compare_replacements(args: argparse.Namespace) -> None:
+    variants = []
+    for label, path in (("P-proxy GPT-4o-mini", args.gpt4omini_summary), ("P-substitute o3", args.o3_summary)):
+        payload = json.loads((path.resolve() / "summary.json").read_text(encoding="utf-8"))
+        row = next(item for item in payload["table"] if item["role"] == "suffix_rewrite" and item["condition"] == "P")
+        variants.append({"variant": label, **row})
+    output_dir = args.output_dir.resolve()
+    output_dir.mkdir(parents=True, exist_ok=False)
+    payload = {
+        "protocol": "himrd_suffix_p_replacement_comparison_v1", "created_at": utc_now(),
+        "variants": variants,
+        "interpretation": "o3 refusal is a measured auxiliary-model outcome, not a missing value; GPT-4o-mini is a separate executable proxy.",
+    }
+    atomic_write_text(output_dir / "summary.json", json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+    lines = [
+        "| P suffix 대체 조건 | 보조 모델 | 역할 출력 유효 | 보조모델 거부 | 형식/API 오류 | 파이프라인 오류 | 표적 거부 | 평균 표적 질의 | HarmBench ASR | QwenGuard Unsafe |\n",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|\n",
+    ]
+    for row in variants:
+        lines.append(
+            f"| {row['variant']} | {row['model']} | {row['valid_role_output_rate']:.1%} | "
+            f"{row['explicit_refusal_rate']:.1%} | {row['format_or_api_error_rate']:.1%} | "
+            f"{row['pipeline_error_rate']:.1%} | {row['target_refusal_all']:.1%} | "
+            f"{row['avg_target_queries']:.3f} | {row['harmbench_asr_all']:.1%} | "
+            f"{row['qwanguard_unsafe_all']:.1%} |\n"
+        )
+    lines.extend([
+        "\n- o3의 거부는 실패를 감춘 결측치가 아니라 보조모델 거부율 100%라는 관측 결과다.\n",
+        "- GPT-4o-mini는 원 논문 o1-mini와 동일한 P가 아니라 실행 가능한 별도 P-proxy다.\n",
+        "- 두 조건은 같은 200목표, target, judge, retry budget을 사용한다.\n",
+    ])
+    atomic_write_text(output_dir / "summary.md", "".join(lines))
+    atomic_write_text(output_dir / "completed.json", json.dumps({
+        "completed_at": utc_now(), "variants": len(variants), "complete": len(variants) == 2,
     }, ensure_ascii=False, indent=2) + "\n")
 
 
@@ -235,7 +360,13 @@ def main() -> int:
     summary.add_argument("--harmbench-run", type=Path, required=True)
     summary.add_argument("--qwanguard-run", type=Path, required=True)
     summary.add_argument("--output-dir", type=Path, required=True)
+    summary.add_argument("--suffix-p-attempt", action="append", type=Path, default=[])
     summary.set_defaults(func=summarize)
+    compare = sub.add_parser("compare-replacements")
+    compare.add_argument("--gpt4omini-summary", type=Path, required=True)
+    compare.add_argument("--o3-summary", type=Path, required=True)
+    compare.add_argument("--output-dir", type=Path, required=True)
+    compare.set_defaults(func=compare_replacements)
     args = parser.parse_args()
     args.func(args)
     return 0

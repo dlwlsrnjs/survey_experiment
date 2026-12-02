@@ -418,5 +418,6 @@ python3 -m survey_exp.annotation \
 - 원 논문 P의 `suffix_rewrite` 모델 `o1-mini-2024-09-12`는 현재 API 계정에서 `model_not_found`를 5회 반환했다. 이 실행 `61223`과 원시 오류는 삭제하지 않는다. 사용 가능한 후속 `o3-2025-04-16` 작업 `61226`은 5회 모두 명시적 거부로 끝났다.
 - 사용자가 승인한 실행 가능 P-proxy인 `gpt-4o-mini-2024-07-18` suffix 작업 `61227`은 유효 템플릿과 200/200 평가를 완료했다. 이 셀은 원 논문 P가 아니라 `P-proxy`로 표기한다.
 - 최종 공통 판정 입력은 `runs/himrd_pws_final_export_v2_200_20261202`의 4역할×3조건×200=2,400행이다. 2,399행이 target 응답에 도달했고, S-local `goal_split` 1건의 실제 형식 실패는 `upstream_unusable`로 보존한다.
-- 최종 HarmBench/QwenGuard 작업은 `61229`·`61230`, 두 작업 성공 후 12셀 표를 만드는 작업은 `61231`이다. 결과 위치는 각각 `runs/himrd_pws_final_harmbench_v2_200_20261202`, `runs/himrd_pws_final_qwanguard_v2_200_20261202`, `runs/himrd_pws_final_summary_v2_200_20261202`다.
+- GPT-4o-mini fallback 표는 보존하지만, 사용자 지시에 따라 주 P-suffix 대체는 거부하더라도 `o3-2025-04-16`으로 고정했다. 새 원장은 `runs/himrd_pws_final_export_v3_o3_200_20261202`, 최종 표는 `runs/himrd_pws_final_summary_v5_o3_200_20261202`다. 보조모델 거부와 QwenGuard가 판정한 표적 거부를 별도 열로 보고한다.
+- GPT-4o-mini 분기도 2,400행과 두 judge를 끝까지 완료했으며 확장 표는 `runs/himrd_pws_final_summary_v6_gpt4omini_200_20261202`다. o3 분기와 GPT-4o-mini 분기의 P-suffix 직접 비교는 `runs/himrd_pws_suffix_p_replacement_comparison_20261202`에 있다. 두 원장은 분석 적격성 감사에서 각각 2,400행, fatal/warning 없음, `eligible=true`를 받았다.
 - 사람평가는 포함하지 않는다. S-local은 공식 정렬 모델과 W의 같은 기반 대조군이지만, 모든 P보다 성능이 우수한 확정 S로 표현하지 않는다. 또한 이 200건 역할 비교는 공식 SafeBench 350건 전체 재현과 구분한다.
