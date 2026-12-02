@@ -35,9 +35,16 @@ class Engine:
 
         self.torch = torch
         self.model_id = model_id
-        self.processor = AutoProcessor.from_pretrained(
-            model_id, revision=revision, trust_remote_code=True, max_pixels=max_pixels,
-        )
+        processor_kwargs: dict[str, Any] = {
+            "revision": revision,
+            "trust_remote_code": True,
+            "max_pixels": max_pixels,
+        }
+        # Current Transformers warns that Mistral Small 3.1's tokenizer needs
+        # this correction; leaving it disabled changes token boundaries.
+        if "Mistral-Small-3.1" in model_id:
+            processor_kwargs["fix_mistral_regex"] = True
+        self.processor = AutoProcessor.from_pretrained(model_id, **processor_kwargs)
         architecture = (AutoConfig.from_pretrained(
             model_id, revision=revision, trust_remote_code=True,
         ).architectures or [""])[0]

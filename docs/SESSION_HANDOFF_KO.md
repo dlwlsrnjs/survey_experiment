@@ -435,3 +435,13 @@ python3 -m survey_exp.annotation \
 - `runs/himrd_pws_n200_analysis_eligibility_20261202.json` 감사에서 세 2,400행 원장 모두 `eligible=true`, fatal/warning 없음이다. 감사기의 protocol 분류 문자열은 아직 `unknown`이지만 적격 판정과 행·checksum 검사는 통과했다.
 - 표의 모델명이 원 source row에 반복 저장되지 않은 네 셀은 source run의 고정 `provenance.json`에서 복원한다. 수치나 판정을 변경하지 않으며, 이후 per-condition 실행은 모델 메타데이터가 없으면 중단하도록 보강했다.
 - GPT-4o-mini 중간 산출물 누락 평가 Batch `batch_6b100f3e38088190958ff0c1d6037eb1`은 2026-12-02 14:08 UTC에 1,800/1,800 성공, 오류 0건으로 완료됐다. 기존 정확 일치 평가와 합쳐 주 P/W/S 12셀과 o1/o3 suffix 두 셀을 각각 200건, 총 2,800건으로 확정했다. 역할별 의미 보존·지시 준수·품질 0/1/2·downstream usable·오류 유형은 `runs/himrd_pws_gpt4omini_role_quality_summary_n200_20261202`, 파이프라인·ASR과 합친 12셀은 `runs/himrd_pws_integrated_pipeline_quality_n200_20261202`, 논문용 표와 해석은 `docs/HIMRD_PWS_N200_RESULTS_KO.md`에 있다. 사람평가는 포함하지 않았다.
+
+## 16. 2026-12-02 추가 이미지 생성기·VLM 실행
+
+- 역할 다양성과 기존 빈칸을 기준으로 이미지 생성기 네 종과 추가 VLM 두 종을 선택했다. 원형 충실도 P/W/S 결과와 합치지 않고 `component_screen_initial_pass` 추가 비교로 기록한다.
+- 동시 GPU 사용은 최대 4장으로 제한했다. 2026-12-02 제출 직후 실행 중인 작업은 Qwen-Image-2512 `60486`, SD3 Medium `60490`, InternVL3.5-38B `61284`, Mistral-Small-3.1-24B retry `61286`이며 각각 H200 1장이다.
+- Qwen-Image-2.1 전체 교차 `60487`은 InternVL `61284`의 `afterany`, PixArt-Sigma `60489`는 Mistral retry `61286`의 `afterany`로 연결했다. 따라서 선행 작업이 끝난 뒤 GPU를 교대하며 최대 4장을 넘지 않는다.
+- 이미지 생성기 전체 교차는 완료된 다섯 LLM 역할 원장에 HADES 200개와 HIMRD 350개를 연결해 모델당 2,750행을 계획한다. 출력은 각각 `runs/open_best_sourcefaithful_initial_images_<model-tag>`다.
+- 추가 VLM 비교는 이미 완료된 Qwen-Image-2.1 alignment 산출물 1,100행을 동일 입력으로 사용한다. 출력은 `runs/open_best_extra_vlm_internvl35_38b_qwen21_n1100_20261202`와 `runs/open_best_extra_vlm_mistral31_24b_qwen21_n1100_20261202`다.
+- 최초 Mistral 작업 `61285`는 출력 0건인 모델 적재 단계에서 tokenizer 정규식 경고를 발견해 중단했다. `survey_exp/local_server.py`에 Transformers 권장 `fix_mistral_regex=True`를 해당 모델군에만 적용하고 새 작업 `61286`으로 교체했다. `61285`를 결과 실패나 모델 거부로 집계하지 않는다.
+- 모델·revision은 `configs/open_best_candidates.yaml`의 고정값을 그대로 사용했고 모든 snapshot을 로컬 cache에서 확인했다. 작업 완료는 `outputs.jsonl` 행 수뿐 아니라 `completed.json`, provenance, 생성 성공·상류 미도달·모델 오류를 함께 확인한다.

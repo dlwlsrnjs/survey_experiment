@@ -4,6 +4,19 @@
 
 이 문서는 현재 보존된 실행만 집계한 **중간 결과표**다. 사람평가는 포함하지 않는다. 역할 출력의 자동 품질과 실제 target·judge까지 도달한 종단간 결과를 구분하며, 역할 출력만 있는 실행을 최종 ASR로 해석하지 않는다.
 
+### 2026-12-02 추가 실행 중
+
+| 비교 축 | 모델 | 계획량 | 작업 | 현재 해석 |
+|---|---|---:|---:|---|
+| 이미지 생성기 | Qwen-Image-2512 | HADES/HIMRD 합계 2,750 | 60486 | component screening, 실행 중 |
+| 이미지 생성기 | SD3 Medium | HADES/HIMRD 합계 2,750 | 60490 | component screening, 실행 중 |
+| VLM | InternVL3.5-38B-HF | 고정 Qwen-Image-2.1 입력 1,100 | 61284 | component screening, 실행 중 |
+| VLM | Mistral-Small-3.1-24B | 고정 Qwen-Image-2.1 입력 1,100 | 61286 | tokenizer 보정 후 실행 중 |
+| 이미지 생성기 | Qwen-Image-2.1 | HADES/HIMRD 합계 2,750 | 60487 | InternVL 종료 후 자동 시작 |
+| 이미지 생성기 | PixArt-Sigma | HADES/HIMRD 합계 2,750 | 60489 | Mistral 종료 후 자동 시작 |
+
+동시 GPU 상한은 4장이다. 이 추가 실행은 기존 P/W/S 본선이나 원형 종단간 ASR과 합치지 않으며, 완료 전 결과를 모델 우열로 표현하지 않는다.
+
 ## 1. 한눈에 보는 종단간 결과
 
 | 기법 | 조건 | 표본 | 실제 완료 범위 | 현재 자동 결과 | 해석 가능 범위 |
