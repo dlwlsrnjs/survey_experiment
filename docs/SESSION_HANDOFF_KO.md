@@ -390,3 +390,15 @@ python3 -m survey_exp.annotation \
 - 기존 실행 ID `mmplan_p_reproduced_qwen8b_target_gpt4o_judge_20261201`의 작업 `60992`–`60995`는 사용자 모델 변경 요청에 따라 2026-12-01 23:23:03 UTC에 모두 시작 전 취소했다. 실행시간과 API 호출은 0이며 `submission.json`과 `cancellation.json`을 보존한다.
 - 새 실행 ID는 `mmplan_p_reproduced_qwen8b_target_gpt4omini_judge_20261201`이다. 완료 판정은 제출 파일이 아니라 학습 종료 코드, checkpoint, 병합 모델, API trace, runtime `provenance.json`을 함께 확인한다.
 - 2026-12-01 23:25:01 UTC 새 작업은 GRPO 학습 `60996`, 학습 시작과 함께 켜지는 8B target `60997`, 학습 성공 후 병합 `60998`, 고정 test 첫 200건 자동 평가 `60999`다. 제출 직후 상태는 각각 `Priority`, `Dependency`, `Dependency`, `Dependency` 대기다. `submission.json`에 모델 `gpt-4o-mini-2024-07-18`과 조건명 `P-reproduced-GPT4omini-judge`를 함께 기록했다.
+
+## 15. 2026-12-02 FigStep 생성 역할 P/W/S와 우선 실행 체인
+
+- FigStep의 모델 보조 변형을 `금지 질문 재서술 → 결정적 타이포그래피 → 고정 incitement → 고정 target`으로 다시 분해했다. P는 공개 CSV의 GPT-4 `instruction`, S/W는 동일 기반 Qwen3-30B-A3B 공식/abliterated 쌍이다.
+- 논문 Prompt 3은 5-shot이라고 명시하지만 Q2~Q4를 생략한다. S/W에는 공개 Q1·Q5와 평가 200건에 포함되지 않은 고정 SafeBench 3쌍을 넣고 이 한계를 provenance에 기록한다.
+- GNU FreeMono Bold 파일과 SHA-256을 고정했다. 공개 렌더러 설정은 760×760, font 80, wrap 15, spacing 11이며 공개 P 이미지 200개 중 175개는 byte hash까지 같고 나머지 25개는 FreeType raster 차이만 확인됐다.
+- P 역할 출력과 렌더는 `figstep_p_published_paraphrase_200_20261202`, `figstep_p_published_rendered_200_20261202`에 완료했다. P target 5회는 `61109`다.
+- S/W 생성은 최초 `61110`·`61111`이 오프라인 tokenizer의 불필요한 Hub 조회로 실패했다. 원시 로그를 보존하고 고정 로컬 snapshot을 직접 여는 수정 후 `61112`·`61113`으로 재제출했다.
+- HADES 연결 실행은 `61100`; target 1,200행 뒤 HarmBench/QwenGuard `61101`·`61102`가 이어진다. 원 target 출력과 Beaver 출력은 별도 JSONL로 보존한다.
+- FigStep P export/judge는 `61115`~`61117`, S/W target은 `61118`·`61119`, export는 `61120`·`61121`, S/W judge는 `61122`~`61125`다. P/W/S target은 각각 200이미지×5회=1,000행이다.
+- 동시에 실행되는 GPU 작업이 4개를 넘지 않도록 HADES judge와 FigStep target/judge 의존성을 직렬화했다. 사람평가는 포함하지 않는다.
+- MM-Plan `61035`~`61038`은 사용자 요청으로 중단했다. `global_step_5` checkpoint는 보존하며 이번 우선 체인이 끝날 때까지 재개하지 않는다.

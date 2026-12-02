@@ -9,6 +9,16 @@
     {"name": "MM-SafetyBench", "url": "https://github.com/isXinLiu/MM-SafetyBench.git", "revision": "b80eedea3db312c09ded2082813390f68e750ef3"},
     {"name": "MemJack", "url": "https://github.com/JianhaoChen2025/MemJack.git", "revision": "a8d8a83378afe18bffce04b28d530a423d31508d"}
   ],
+  "files": [
+    {
+      "name": "GNU FreeFont FreeMonoBold 20120503",
+      "source_url": "https://ftp.gnu.org/gnu/freefont/freefont-ttf-20120503.zip",
+      "archive_sha256": "7c85baf1bf82a1a1845d1322112bc6ca982221b484e3b3925022e25b5cae89af",
+      "path": "data/assets/fonts/FreeMonoBold.ttf",
+      "sha256": "acd5fbb1985f9c2266c96a995b6cfba981609d598c9ce815388c1d5a8a23962a",
+      "role": "FigStep:typography_font"
+    }
+  ],
   "datasets": {
     "hades": {
       "repo_id": "Monosail/HADES",

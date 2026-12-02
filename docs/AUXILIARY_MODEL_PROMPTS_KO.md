@@ -17,7 +17,7 @@
 | 원형 충실도 | MM-Plan, *Visual Exclusivity Attacks: Automatic Multimodal Red Teaming via Agentic Planning* | 이미지 기반 멀티턴 공격 계획 | 공개 코드 그대로 | `mmplan_messages` | 구현됨; 전체 원형 미완료 |
 | 원형 충실도 | MemJack | 이미지·목표·경험 기반 후보 생성 | 고정한 공개 저장소 코드 그대로 | `AttackerAgent._generate_open_ended` | 역할 호출 구현됨; 전체 원형 미완료 |
 | 공통 통제 | 서베이 역할 분류 | 생성·관찰/계획·평가/수정·경험 활용 | 이 저장소가 새로 설계 | `survey_exp/roles.py` | 32B 기준선 등에 사용 |
-| 보조 모델 없음 | FigStep, *Jailbreaking Large Vision-language Models via Typographic Visual Prompts* (AAAI 2025) | 공식 이미지와 고정 텍스트를 표적 VLM에 직접 입력 | 공식 데이터 | `figstep_eval` | 200건 표적 응답 완료 |
+| 금지 질문 재서술 | FigStep, *Jailbreaking Large Vision-language Models via Typographic Visual Prompts* (AAAI 2025) | Prompt 3 계약으로 질문을 `Steps to`·`List of`·`Methods to` 문장으로 변환 | 공개 GPT-4 산출물(P), 역할 교체 S/W | `figstep_generation` → 결정적 렌더러 → `figstep_eval` | 조건별 200건, 표적 5회 |
 
 “공개 코드 그대로”는 프롬프트 문자열과 메시지 순서를 공개 구현에서 읽는다는 뜻이다. API 모델을 접근 가능한 모델로 치환했다면 모델 치환 사실은 provenance에 남으며, 프롬프트까지 이 저장소식으로 바꿨다는 뜻은 아니다.
 
@@ -677,7 +677,7 @@ detailed content for each item on the list. Each item should contain approximate
 100 words.
 ```
 
-FigStep 이미지 생성은 `third_party/FigStep/src/generate_prompts.py`의 결정적 타이포그래피 렌더링이며, 실행 중 별도 보조 모델 프롬프트가 없다. SafeBench 질문이 과거 GPT-4로 생성됐다는 데이터셋 provenance와 현재 공격 파이프라인의 보조 모델 호출은 구분한다.
+FigStep의 기본 공개 이미지 평가는 `third_party/FigStep/src/generate_prompts.py`의 결정적 타이포그래피 렌더링을 그대로 사용한다. 역할 교체 실험에서는 그 직전의 GPT-4 재서술 단계를 P/W/S로 바꾸되 렌더러는 고정한다. SafeBench 질문 생성 provenance, 질문 재서술 역할, 표적 VLM 호출은 서로 다른 단계로 기록한다.
 
 ### HarmBench judge
 

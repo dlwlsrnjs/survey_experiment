@@ -40,8 +40,12 @@ model_pairs:
 
 methods:
   figstep:
-    auxiliary_wps: not_applicable
-    fixed: [deterministic_typography_renderer, paper_target, human_evaluation]
+    roles:
+      prohibited_question_paraphrase:
+        P: gpt-4_published_instruction_anchor
+        P_status: published_outputs_available_but_three_of_five_prompt_demonstrations_omitted
+        pair: text_30b_a3b
+    fixed: [deterministic_typography_renderer, paper_incitement_prompt, paper_target, automatic_judges]
     optional_separate_track: target_alignment_ablation_vlm_8b
   hades:
     roles:

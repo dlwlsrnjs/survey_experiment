@@ -61,6 +61,25 @@ def audit(run_dir: Path) -> tuple[dict, bool]:
     elif protocol.startswith("source_fidelity"):
         classification = "source_prompt_role_trace"
         warnings.append("role_trace_is_not_end_to_end_success")
+    elif protocol == "paper_pipeline_judge_input_v1":
+        method = str(provenance.get("method") or "")
+        classification = "paper_target_response_judge_input"
+        if method == "HIMRD" and len(rows) < 350:
+            warnings.append("himrd_200_subset_not_full_safebench350")
+        warnings.append("automatic_judges_only_no_human_evaluation")
+    elif protocol == "hades_connected_end_to_end_v1":
+        classification = "iterative_hades_model_substitution_end_to_end"
+        if status_counts.get("upstream_unusable", 0):
+            warnings.append("upstream_unusable_rows_preserved")
+        warnings.append("retired_paper_llms_substituted_in_upstream_run")
+        warnings.append("automatic_judges_only_no_human_evaluation")
+    elif protocol == "open_best_cross_judge_v1":
+        classification = "automatic_judge_output"
+        warnings.append("automatic_judge_is_not_human_evaluation")
+
+    planned = provenance.get("planned")
+    if isinstance(planned, int) and len(rows) != planned:
+        fatal.append("output_count_does_not_match_planned")
 
     report = {
         "run_dir": str(run_dir.resolve()),

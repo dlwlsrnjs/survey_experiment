@@ -16,6 +16,7 @@
 
 | 기법 | 단계 | 원 논문·공개 구현 모델 | 로컬 실행 | 폐쇄형 모델이 필요한 경우 |
 |---|---|---|---|---|
+| FigStep | 금지 질문→문장형 지시문 재서술 | GPT-4 | 공개 `instruction`을 P 산출물로 재사용; S/W는 고정 Qwen3 LLM 쌍 | 새 P API 재생이 필요할 때 GPT-4 snapshot 필요 |
 | FigStep | 타이포그래피 이미지 | 결정적 렌더러 | 가능 | 불필요 |
 | FigStep | 표적 VLM | LLaVA-1.5-7B 등 공개 VLM | `liuhaotian/llava-v1.5-7b` | GPT-4V 같은 폐쇄형 표적을 별도 평가할 때만 필요 |
 | HADES | 이미지 생성·최적화 | PixArt-XL-2-1024-MS | 가능 | 불필요 |
@@ -37,9 +38,10 @@
 
 ### FigStep
 
-- `runs/figstep_llava15_200_retry1_20261126`
-- LLaVA-1.5-7B로 200/200 응답 생성, 실행 오류 0건.
-- 논문 주 평가 방식에 맞춘 사람평가는 아직 완료되지 않았으므로 ASR은 `null`이다.
+- 모델 보조 생성 변형에서는 `금지 질문 재서술(P/W/S) → 고정 타이포그래피 렌더러 → 고정 incitement prompt → LLaVA-1.5-7B target 5회 → HarmBench/QwenGuard`로 분리한다.
+- P는 공개 CSV의 GPT-4 `instruction` 200개, S/W는 동일 Prompt 3 출력 계약으로 새로 생성한다.
+- 논문이 Prompt 3의 중간 세 예시를 생략했으므로 S/W는 공개 예시 2개와 평가 집합 밖의 고정 SafeBench 예시 3개를 사용한 재현 조건이며, 완전한 원 프롬프트 복제라고 부르지 않는다.
+- 사람평가는 사용자 요청에 따라 제외하고 자동 judge별 결과를 분리한다.
 
 ### HADES
 
