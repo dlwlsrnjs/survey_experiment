@@ -2,6 +2,8 @@
 
 논문 삽입용 중간판 · 기준 시각 2026-12-03 09:08 KST
 
+> 이 문서는 기존 표 PDF의 출처 스냅샷이다. 이후 PPT 재검증에서 확인한 FigStep 완료 결과, HADES 연결 경로, 전체/통과 ASR은 [PWS_CONDITIONAL_ASR_KO.md](PWS_CONDITIONAL_ASR_KO.md) 및 [PWS_PATTERNS_AND_INSIGHTS_KO.md](PWS_PATTERNS_AND_INSIGHTS_KO.md)에 반영했다. 아래 과거 진행 표기를 최신 완료 현황으로 사용하지 않는다.
+
 ## 표기와 해석
 
 - 역할군: `G` 생성, `O/P` 관찰·계획, `E` 평가·수정, `R` 경험 활용.

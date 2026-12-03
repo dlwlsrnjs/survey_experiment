@@ -55,7 +55,7 @@
 
 논문 삽입용으로 기법별 역할–모델 배정과 현재 결과를 합친 [P/W/S 실험 결과표 PDF](docs/paper-experiment-tables-ko.pdf)도 제공한다. 표의 편집 가능한 원문은 [P/W/S 실험 결과표 Markdown](docs/PAPER_EXPERIMENT_TABLES_KO.md), 수치·모델명·상태의 출처는 [사실 원장](docs/PAPER_EXPERIMENT_TABLES_LEDGER_KO.md)에 있다.
 
-발표용으로 원 논문 파이프라인 그림, 그림 위 역할군 매핑, P/S/W 모델 배정과 현재 결과를 연결한 [파이프라인·P/S/W PPTX](docs/paper-experiment-pipelines-pws-ko.pptx)도 제공한다. 그림 출처와 추출 원본은 `docs/ppt_assets/`에 보존한다.
+발표용 [파이프라인·P/S/W PPTX](docs/paper-experiment-pipelines-pws-ko.pptx)는 원 그림의 모델 치환 위치를 **화살표**로 연결하고, 작은 결과표와 기법별 패턴·역할군별 인사이트를 함께 담는다. 2026-12-03 재집계에서 FigStep 완료 결과와 HADES 연결 경로를 반영했으며, [통과 표본 ASR과 분모](docs/PWS_CONDITIONAL_ASR_KO.md), [기법별 패턴·논문 서술·재생성 방법](docs/PWS_PATTERNS_AND_INSIGHTS_KO.md)을 별도 보존했다. 그림 출처·집계 JSON·한글 글꼴은 `docs/ppt_assets/`에 있다.
 
 ## 이 저장소가 답하려는 질문
 
