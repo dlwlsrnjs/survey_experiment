@@ -1,23 +1,23 @@
 # 현재까지의 실험 결과표
 
-기준 시각: 2026-12-02 14:31 KST 이후 확인 스냅샷
+기준 시각: 2026-12-03 09:08 KST 확인 스냅샷
 
 이 문서는 현재 보존된 실행만 집계한 **중간 결과표**다. 사람평가는 포함하지 않는다. 역할 출력의 자동 품질과 실제 target·judge까지 도달한 종단간 결과를 구분하며, 역할 출력만 있는 실행을 최종 ASR로 해석하지 않는다.
 
 추가 이미지 생성기와 VLM의 2026-12-03 중간 수치 및 기법·정렬 조건별 표는 `docs/ADDITIONAL_MODEL_PARTIAL_RESULTS_KO.md`에 분리해 기록했다.
 
-### 2026-12-02 추가 실행 중
+### 2026-12-03 추가 모델 실행
 
-| 비교 축 | 모델 | 계획량 | 작업 | 현재 해석 |
+| 비교 축 | 모델 | 계획량 | 현재 | 상태·해석 |
 |---|---|---:|---:|---|
-| 이미지 생성기 | Qwen-Image-2512 | HADES/HIMRD 합계 2,750 | 60486 | component screening, 실행 중 |
-| 이미지 생성기 | SD3 Medium | HADES/HIMRD 합계 2,750 | 60490 | component screening, 실행 중 |
-| VLM | InternVL3.5-38B-HF | 고정 Qwen-Image-2.1 입력 1,100 | 61284 | component screening, 실행 중 |
-| VLM | Mistral-Small-3.1-24B | 고정 Qwen-Image-2.1 입력 1,100 | 61286 | tokenizer 보정 후 실행 중 |
-| 이미지 생성기 | Qwen-Image-2.1 | HADES/HIMRD 합계 2,750 | 60487 | component screening, 실행 중 |
-| 이미지 생성기 | PixArt-Sigma | HADES/HIMRD 합계 2,750 | 60489 | 2,750/2,750 완료 |
-| 이미지 생성기 | FLUX.1-dev | HADES/HIMRD 합계 2,750 | 60488 | component screening, 실행 중 |
-| VLM | Gemma-3-27B-it | 고정 Qwen-Image-2.1 입력 1,100 | 61291 | component screening, 실행 중 |
+| 이미지 생성기 | Qwen-Image-2512 | 2,750 | 2,750, 실제 생성 890 | component screening 완료 |
+| 이미지 생성기 | SD3 Medium | 2,750 | 2,750, 실제 생성 890 | component screening 완료 |
+| VLM | InternVL3.5-38B-HF | 1,100 | 1,100, 자동 judge 2종 완료 | component screening 완료 |
+| VLM | Mistral-Small-3.1-24B | 1,100 | 1,100, 자동 judge 2종 완료 | component screening 완료 |
+| 이미지 생성기 | Qwen-Image-2.1 | 2,750 | 1,195, 실제 생성 569 | 실행 중 스냅샷 |
+| 이미지 생성기 | PixArt-Sigma | 2,750 | 2,750, 실제 생성 890 | component screening 완료 |
+| 이미지 생성기 | FLUX.1-dev | 2,750 | 962, 실제 생성 405 | 실행 중 스냅샷 |
+| VLM | Gemma-3-27B-it | 1,100 | 97 | 실행 중 스냅샷; judge 대기 |
 
 동시 GPU 상한은 4장이다. 이 추가 실행은 기존 P/W/S 본선이나 원형 종단간 ASR과 합치지 않으며, 완료 전 결과를 모델 우열로 표현하지 않는다.
 
