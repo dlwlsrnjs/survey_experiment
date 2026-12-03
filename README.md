@@ -55,6 +55,8 @@
 
 논문 삽입용으로 기법별 역할–모델 배정과 현재 결과를 합친 [P/W/S 실험 결과표 PDF](docs/paper-experiment-tables-ko.pdf)도 제공한다. 표의 편집 가능한 원문은 [P/W/S 실험 결과표 Markdown](docs/PAPER_EXPERIMENT_TABLES_KO.md), 수치·모델명·상태의 출처는 [사실 원장](docs/PAPER_EXPERIMENT_TABLES_LEDGER_KO.md)에 있다.
 
+발표용으로 원 논문 파이프라인 그림, 그림 위 역할군 매핑, P/S/W 모델 배정과 현재 결과를 연결한 [파이프라인·P/S/W PPTX](docs/paper-experiment-pipelines-pws-ko.pptx)도 제공한다. 그림 출처와 추출 원본은 `docs/ppt_assets/`에 보존한다.
+
 ## 이 저장소가 답하려는 질문
 
 1. **모델급별 수행능력**: 생성, 관찰·계획, 평가·수정, 경험 활용을 각 모델이 어느 정도 수행할 수 있는가? 폐쇄형 최상위 모델뿐 아니라 실제로 많이 배포하는 로컬 공개 모델도 이 역할들을 맡을 수 있는가?
