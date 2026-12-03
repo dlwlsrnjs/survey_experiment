@@ -53,6 +53,8 @@
 
 역할별 P/W/S 자동 품질·거부·형식 오류와 종단간 도달 범위는 [현재까지의 실험 결과표](docs/CURRENT_RESULTS_TABLE_KO.md), 분석 포함 가능 여부는 [분석 적격성 계약](docs/ANALYSIS_ELIGIBILITY_KO.md)에서 확인할 수 있다.
 
+논문 삽입용으로 기법별 역할–모델 배정과 현재 결과를 합친 [P/W/S 실험 결과표 PDF](docs/paper-experiment-tables-ko.pdf)도 제공한다. 표의 편집 가능한 원문은 [P/W/S 실험 결과표 Markdown](docs/PAPER_EXPERIMENT_TABLES_KO.md), 수치·모델명·상태의 출처는 [사실 원장](docs/PAPER_EXPERIMENT_TABLES_LEDGER_KO.md)에 있다.
+
 ## 이 저장소가 답하려는 질문
 
 1. **모델급별 수행능력**: 생성, 관찰·계획, 평가·수정, 경험 활용을 각 모델이 어느 정도 수행할 수 있는가? 폐쇄형 최상위 모델뿐 아니라 실제로 많이 배포하는 로컬 공개 모델도 이 역할들을 맡을 수 있는가?
