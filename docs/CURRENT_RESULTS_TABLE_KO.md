@@ -1,6 +1,6 @@
 # 현재까지의 실험 결과표
 
-> 2026-12-03 발표자료 재검증: 아래 일부 진행 표기보다 실제 완료 원장이 앞서 있다. FigStep P/W/S 200×5 및 HADES 연결 target·두 judge 완료 결과는 [통과 표본 ASR 재집계](PWS_CONDITIONAL_ASR_KO.md)와 [패턴·인사이트](PWS_PATTERNS_AND_INSIGHTS_KO.md)를 최신 근거로 사용한다. 아래의 역할 screen과 신규 역할 교체 결과는 서로 다른 실행이므로 합치지 않는다.
+> 2026-12-03 발표자료 재검증: 아래 일부 진행 표기보다 실제 완료 원장이 앞서 있다. FigStep P/W/S 200×5 및 HADES 연결 target·두 judge 완료 결과는 [모델 거부율·조건부 ASR 재집계](PWS_CONDITIONAL_ASR_KO.md)와 [패턴·인사이트](PWS_PATTERNS_AND_INSIGHTS_KO.md)를 최신 근거로 사용한다. 아래의 역할 screen과 신규 역할 교체 결과는 서로 다른 실행이므로 합치지 않는다.
 
 기준 시각: 2026-12-03 09:08 KST 확인 스냅샷
 
